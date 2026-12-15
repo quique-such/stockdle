@@ -31,7 +31,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function pide(ruta, intentos = 4) {
   for (let i = 1; ; i++) {
     try {
-      const res = await fetch(`${YAHOO}${ruta}`, { headers: { 'user-agent': 'cotizadle-datos/1.0' }, signal: AbortSignal.timeout(20000) });
+      const res = await fetch(`${YAHOO}${ruta}`, { headers: { 'user-agent': 'stockdle-datos/1.0' }, signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw Object.assign(new Error(`${res.status} ${res.statusText}`), { definitivo: res.status !== 429 && res.status < 500 });
       return await res.json();
     } catch (e) {

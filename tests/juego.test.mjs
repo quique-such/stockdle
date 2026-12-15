@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EMOJI, MAX_INTENTOS, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, filaDe, lectura, leeCodigoReto, pistas, plantilla,
+  EMOJI, MAX_INTENTOS, NOMBRE, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, filaDe, lectura, leeCodigoReto, pistas, plantilla,
   enlaceReto, fechaDe, numeroDe, numeroDelDia, resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../src/lib/juego.mjs';
 
@@ -101,21 +101,27 @@ test('una fila guarda las cuatro casillas de un intento, una letra por casilla',
 
 test('el texto que se comparte lleva la cuadrícula y el enlace de reto con el día', () => {
   const filas = ['vxvv', 'vvvv'];
-  const url = 'https://ejemplo.dev/cotizadle/';
+  const url = 'https://ejemplo.dev/stockdle/';
   const t = textoCompartir({ no: 19, filas, gano: true, racha: 3, url });
-  assert.equal(t, `Cotizadle #19  2/${MAX_INTENTOS}, 3 días seguidos\n🟩❌🟩🟩\n🟩🟩🟩🟩\nejemplo.dev/cotizadle/?d=19&r=g-vxvv-vvvv`);
-  assert.match(textoCompartir({ no: 5, filas, gano: false, racha: 3, hoy: false, url }), /^Cotizadle #5 {2}X\/6\n/, 'un día pasado no presume de racha');
+  assert.equal(t, `${NOMBRE} #19  2/${MAX_INTENTOS}, 3 días seguidos\n🟩❌🟩🟩\n🟩🟩🟩🟩\n¿Adivinas la empresa por su gráfico?\nejemplo.dev/stockdle/?d=19&r=g0G00`);
+  assert.match(textoCompartir({ no: 5, filas, gano: false, racha: 3, hoy: false, url }), new RegExp(`^${NOMBRE} #5 {2}X/6\n`), 'un día pasado no presume de racha');
   assert.equal(cuadricula(['vvvv']), '🟩🟩🟩🟩');
-  assert.equal(enlaceReto({ url, no: 19, codigo: 'g-vvvv' }), 'https://ejemplo.dev/cotizadle/?d=19&r=g-vvvv', 'el botón de enlace copia el enlace completo, sin la frase');
+  assert.equal(enlaceReto({ url, no: 19, codigo: 'g00' }), 'https://ejemplo.dev/stockdle/?d=19&r=g00', 'el botón de enlace copia el enlace completo, sin la frase');
 });
 
 test('el reto viaja en el enlace: el código cuenta la cuadrícula y si se acertó, sin las empresas dichas', () => {
   const ganada = codigoReto(['vxvv', 'xcSb', 'vvvv'], true);
-  assert.equal(ganada, 'g-vxvv-xcSb-vvvv');
+  assert.equal(ganada, 'g0GjY00', 'dos caracteres por intento');
   assert.deepEqual(leeCodigoReto(ganada), { gano: true, intentos: 3, cuadricula: `🟩❌🟩🟩\n❌🟨🔼🟨\n🟩🟩🟩🟩` });
   assert.deepEqual(leeCodigoReto(codigoReto(Array(MAX_INTENTOS).fill('vxvv'), false)), { gano: false, intentos: 6, cuadricula: Array(6).fill('🟩❌🟩🟩').join('\n') });
+  /* Todas las filas posibles van y vuelven. */
+  const letras = 'vcsbSBx';
+  for (const a of letras) for (const b of letras) for (const c of letras) for (const d of letras) {
+    const fila = a + b + c + d;
+    assert.equal(leeCodigoReto(codigoReto([fila, 'vvvv'], true)).cuadricula, cuadricula([fila, 'vvvv']), fila);
+  }
   /* Lo que no es una partida que se haya podido jugar no es un reto. */
-  for (const malo of [null, '', 'g', 'g-vvv', 'x-vvvv', 'g-vxvv', 'p-vxvv', 'g-vvvv-vvvv-vvvv-vvvv-vvvv-vvvv-vvvv', 'g-vvvv<b>', ['g-vvvv']]) assert.equal(leeCodigoReto(malo), null, String(malo));
+  for (const malo of [null, '', 'g', 'g0', 'x00', 'g0G', 'p0G', 'gZZ00', `g${'00'.repeat(7)}`, 'g00<b>', ['g00']]) assert.equal(leeCodigoReto(malo), null, String(malo));
 });
 
 test('pistas: año, empleados, sede e inicial; sin la que falta ni una sede que está en el nombre', () => {
@@ -147,4 +153,12 @@ test('el buscador ignora tildes y mayúsculas, busca por ticker y no repite lo y
   const muchas = [...['Inditex', 'Santander', 'Telefónica', 'Microsoft', 'Tesla', 'Meta', 'Netflix', 'Intel', 'Total'].map((nombre, i) => e(`X${i}`, { nombre })), e('TTE', { nombre: 'Otra' }), e('T', { nombre: 'AT&T' })];
   assert.deepEqual(coincidencias('t', muchas).slice(0, 4).map((x) => x.nombre), ['AT&T', 'Otra', 'Telefónica', 'Tesla']);
   assert.equal(coincidencias('t', muchas).length, 8);
+  /* Las que empiezan así salen todas, aunque pasen de ocho: es lo que se busca con la pista «Empieza por». */
+  const conA = Array.from({ length: 12 }, (_, i) => e(`Z${i}`, { nombre: `Alfa ${i}` }));
+  assert.equal(coincidencias('a', [...muchas, ...conA]).length, 13, 'las doce que empiezan por A y AT&T');
+  /* Por la marca: «zara» lleva a Inditex. */
+  const itx = e('ITX', { nombre: 'Inditex', alias: ['Zara'] });
+  assert.deepEqual(coincidencias('zara', [itx, ...lista]), [itx]);
+  assert.equal(apodo('zar', itx), 'Zara');
+  assert.equal(apodo('indi', itx), null, 'si casa por el nombre, no hace falta decir el apodo');
 });

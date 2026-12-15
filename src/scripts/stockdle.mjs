@@ -1,16 +1,16 @@
 /**
- * Cotizadle en el navegador: la partida, el reto, el resultado, las
+ * Stockdle en el navegador: la partida, el reto, el resultado, las
  * estadísticas y el calendario. Las reglas están en src/lib/juego.mjs; aquí
  * solo se pinta. No hay servidor: todo se guarda en este navegador.
  *
- * Lo que se guarda (localStorage, todo con `cotizadle-`):
+ * Lo que se guarda (localStorage, todo con `stockdle-`):
  *   results — por nº de partida: { g: [tickers], c: [filas], done, won }
  *   stats   — jugadas, ganadas, racha, mejor racha y reparto de intentos
  *   seen    — ya vio la ayuda
  */
 import {
   EPOCH_UTC, MAX_INTENTOS, PAISES,
-  claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, pistas,
+  apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, pistas,
   resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
 import DATOS from '../data/empresas.json';
@@ -33,7 +33,7 @@ const fmtCap = (v) => (v >= 1000 ? `${(v / 1000).toLocaleString('es-ES', { maxim
 const fmtFecha = (d) => d.toLocaleDateString('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 const pais = (e) => PAISES[e.pais];
 const banderaYPais = (e) => `${pais(e)[1]} ${pais(e)[0]}`;
-const GUARDADO = 'cotizadle-';
+const GUARDADO = 'stockdle-';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(GUARDADO + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(GUARDADO + k, JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } },
@@ -223,7 +223,7 @@ function pintaFinal() {
   $('end').className = `cz-card cz-end${juego.won ? '' : ' cz-lost'}`;
   $('end').innerHTML = `
     <div class="cz-verdict">${juego.won ? VEREDICTOS[n - 1] : 'Esta vez no ha salido'}</div>
-    <div class="cz-answer">${esc(o.nombre)} <span>${esc(o.ticker)} ${banderaYPais(o)}</span></div>
+    <div class="cz-answer">${esc(o.nombre)} <span>${o.ticker === o.nombre ? '' : `${esc(o.ticker)} `}${banderaYPais(o)}</span></div>
     <p class="cz-story">${esc(o.historia)}</p>
     <div class="cz-facts">
       <div class="cz-fact"><div class="cz-eyebrow">Sector</div><div class="cz-v">${esc(o.sector)}</div></div>
@@ -333,11 +333,11 @@ const yaProbada = (e) => `Ya has probado ${e.nombre}.`;
 
 /** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. */
 function pintaSugerencias(marca = -1) {
-  const m = sugerencias(), caja = $('sugg');
+  const m = sugerencias(), caja = $('sugg'), q = $('guess-input').value;
   caja.hidden = m.length === 0;
   $('guess-input').setAttribute('aria-expanded', String(!caja.hidden));
   caja.classList.toggle('cz-up', $('guess-input').getBoundingClientRect().bottom > innerHeight * 0.72);
-  caja.innerHTML = m.map((e, i) => `<button type="button" role="option" id="cz-opt-${i}" tabindex="-1" data-t="${esc(e.ticker)}"><span>${esc(e.nombre)}</span><small>${esc(e.ticker)} ${pais(e)[1]} ${esc(e.sector)}</small></button>`).join('');
+  caja.innerHTML = m.map((e, i) => `<button type="button" role="option" id="cz-opt-${i}" tabindex="-1" data-t="${esc(e.ticker)}"><span>${esc(e.nombre)}${apodo(q, e) ? ` <em>${esc(apodo(q, e))}</em>` : ''}</span><small>${esc(e.ticker)} ${pais(e)[1]} ${esc(e.sector)}</small></button>`).join('');
   caja.scrollTop = 0;
   marcaSugerencia(caja.querySelectorAll('button')[marca]);
 }
@@ -414,7 +414,7 @@ function laEscrita() {
   if (m.length > 1) { pintaSugerencias(0); return { aviso: 'Hay varias: elige una de la lista.' }; }
   const dicha = coincidencias($('guess-input').value, juego.intentos, [], 1)[0];
   if (dicha) return { aviso: yaProbada(dicha) };
-  return { aviso: 'Esa empresa no está en la lista. Prueba con otro nombre o con su ticker.' };
+  return { aviso: 'No la encuentro entre las del juego. Prueba con otro nombre o con sus siglas en bolsa.' };
 }
 
 function prueba(empresa) {

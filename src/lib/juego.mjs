@@ -1,7 +1,10 @@
 /**
- * Las reglas de Cotizadle, sin DOM ni red. Las usan la página
- * (src/scripts/cotizadle.mjs), los scripts de datos y los tests.
+ * Las reglas de Stockdle, sin DOM ni red. Las usan la página
+ * (src/scripts/stockdle.mjs), los scripts de datos y los tests.
  */
+
+/** El nombre del juego, en un solo sitio: el título de la página y el texto que se comparte. */
+export const NOMBRE = 'Stockdle';
 
 export const MAX_INTENTOS = 6;
 
@@ -157,21 +160,30 @@ export const cuadricula = (filas) => filas.map((f) => resultadosDe(f).map((r) =>
 
 /*
  * El reto viaja entero en el enlace, sin servidor: `?d=<nº>&r=<código>`. El
- * código lleva si se acertó y las filas; no lleva las empresas dichas, así
- * que abrirlo no destripa nada. Por ejemplo, `g-xcSb-vvvv`: ganada al
- * segundo intento.
+ * código lleva si se acertó (`g` o `p`) y, por cada intento, su fila en dos
+ * caracteres; no lleva las empresas dichas, así que abrirlo no destripa nada.
+ * Corto a propósito: un enlace con una ristra de letras da desconfianza.
+ * Por ejemplo, `gkx00`: ganada al segundo intento.
  */
-const CODIGO = new RegExp(`^[gp](-[vcsbSBx]{4}){1,${MAX_INTENTOS}}$`);
+const ORDEN = Object.values(LETRA).join(''), CIFRAS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const CODIGO = new RegExp(`^[gp]([0-9a-zA-Z]{2}){1,${MAX_INTENTOS}}$`);
+
+/** Una fila es un número en base 7, una cifra por casilla, y viaja en dos caracteres. */
+const cifraFila = (fila) => { const n = [...fila].reduce((s, l, k) => s + ORDEN.indexOf(l) * 7 ** k, 0); return CIFRAS[Math.floor(n / CIFRAS.length)] + CIFRAS[n % CIFRAS.length]; };
+const filaDeCifra = (par) => {
+  const n = CIFRAS.indexOf(par[0]) * CIFRAS.length + CIFRAS.indexOf(par[1]);
+  return n < 7 ** 4 ? Array.from({ length: 4 }, (_, k) => ORDEN[Math.floor(n / 7 ** k) % 7]).join('') : null;
+};
 
 /** El código de reto de una partida terminada. */
-export const codigoReto = (filas, gano) => [gano ? 'g' : 'p', ...filas].join('-');
+export const codigoReto = (filas, gano) => (gano ? 'g' : 'p') + filas.map(cifraFila).join('');
 
 /** Lo que cuenta un código de reto, o null si no es el de una partida que se haya podido jugar. */
 export function leeCodigoReto(codigo) {
   if (typeof codigo !== 'string' || !CODIGO.test(codigo)) return null;
-  const [nota, ...filas] = codigo.split('-'), gano = nota === 'g';
+  const gano = codigo[0] === 'g', filas = codigo.slice(1).match(/../g).map(filaDeCifra);
   /* Quien acierta dice la oculta, que sale toda en verde; quien no, ha gastado todos los intentos. */
-  if (gano ? filas.at(-1) !== 'vvvv' : filas.length !== MAX_INTENTOS) return null;
+  if (filas.includes(null) || (gano ? filas.at(-1) !== 'vvvv' : filas.length !== MAX_INTENTOS)) return null;
   return { gano, intentos: filas.length, cuadricula: cuadricula(filas) };
 }
 
@@ -185,7 +197,7 @@ export const enlaceReto = ({ url, no, codigo }) => `${url}?d=${no}&r=${codigo}`;
 export function textoCompartir({ no, filas, gano, racha = 0, hoy = true, url }) {
   const seguidos = racha > 1 && hoy ? `, ${racha} días seguidos` : '';
   const enlace = enlaceReto({ url, no, codigo: codigoReto(filas, gano) });
-  return `Cotizadle #${no}  ${nota(gano, filas.length)}${seguidos}\n${cuadricula(filas)}\n${enlace.replace(/^https?:\/\/(www\.)?/, '')}`;
+  return `${NOMBRE} #${no}  ${nota(gano, filas.length)}${seguidos}\n${cuadricula(filas)}\n¿Adivinas la empresa por su gráfico?\n${enlace.replace(/^https?:\/\/(www\.)?/, '')}`;
 }
 
 /** Para buscar sin tildes ni signos: «Nestlé» = «nestle». */
@@ -212,26 +224,41 @@ export function plantilla(n) {
   return `unos ${String(r).replace(/\B(?=(\d{3})+$)/g, '.')}`;
 }
 
-/** Nombre y ticker normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
+/** Nombre, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
 const normalizadas = new WeakMap();
 export function claves(e) {
   let k = normalizadas.get(e);
-  if (!k) normalizadas.set(e, (k = { nombre: normaliza(e.nombre), ticker: normaliza(e.ticker) }));
+  if (!k) normalizadas.set(e, (k = { nombre: normaliza(e.nombre), ticker: normaliza(e.ticker), alias: (e.alias ?? []).map(normaliza) }));
   return k;
 }
 
+/** El apodo por el que se ha encontrado una empresa («Zara» para Inditex), si no ha sido por su nombre ni por su ticker. */
+export function apodo(q, e) {
+  const n = normaliza(q), k = claves(e);
+  if (!n || k.nombre.includes(n) || k.ticker.startsWith(n)) return null;
+  return e.alias?.[k.alias.findIndex((a) => a.includes(n))] ?? null;
+}
+
 /**
- * Las empresas que casan con lo escrito (nombre que lo contiene o ticker que
- * empieza así), sin las ya dichas. Primero el ticker exacto, luego los tickers
- * y los nombres que empiezan así y al final el resto: con «T» sale AT&T, y no
- * solo las ocho primeras que tienen una te.
+ * Las empresas que casan con lo escrito (nombre o apodo que lo contiene, o
+ * ticker que empieza así), sin las ya dichas. Primero el ticker exacto, luego
+ * los tickers, nombres y apodos que empiezan así, y al final el resto. Las que
+ * empiezan así salen todas, aunque pasen de `max`: con la pista «Empieza por:
+ * A» y una «a» en la caja se ven las veintitantas, no las ocho primeras.
  */
 export function coincidencias(q, empresas, yaDichas = [], max = 8) {
   const n = normaliza(q);
   if (!n) return [];
-  const orden = (e) => { const k = claves(e); return k.ticker === n ? 0 : k.ticker.startsWith(n) ? 1 : k.nombre.startsWith(n) ? 2 : 3; };
-  return empresas.filter((e) => !yaDichas.includes(e) && (claves(e).nombre.includes(n) || claves(e).ticker.startsWith(n)))
-    .map((e) => [orden(e), e]).sort((a, b) => a[0] - b[0]).slice(0, max).map(([, e]) => e);
+  const orden = (e) => {
+    const k = claves(e);
+    if (k.ticker === n) return 0;
+    if (k.ticker.startsWith(n)) return 1;
+    if (k.nombre.startsWith(n) || k.alias.some((a) => a.startsWith(n))) return 2;
+    return k.nombre.includes(n) || k.alias.some((a) => a.includes(n)) ? 3 : 4;
+  };
+  const casan = empresas.filter((e) => !yaDichas.includes(e)).map((e) => [orden(e), e]).filter(([o]) => o < 4).sort((a, b) => a[0] - b[0]);
+  const empiezan = casan.filter(([o]) => o < 3).length;
+  return casan.slice(0, Math.max(max, empiezan)).map(([, e]) => e);
 }
 
 /**

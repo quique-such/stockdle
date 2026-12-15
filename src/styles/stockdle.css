@@ -1,4 +1,4 @@
-/* Cotizadle. Tema oscuro, con los colores y las fuentes del portafolio
+/* Stockdle. Tema oscuro, con los colores y las fuentes del portafolio
    (quique-such.github.io/portafolio). Las fuentes las pide el <head> (Shell.astro).
    Todo va bajo `.cz` y con prefijo `cz-`. */
 
@@ -111,6 +111,11 @@ body { margin: 0; background: #0d0d0d; color-scheme: dark; }
 @keyframes cz-flip { 0% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
 .cz-reading { font-size: var(--t-sm); color: var(--muted); padding: 2px 2px 0; }
 .cz-reading b { color: var(--fg); font-weight: 500; }
+.cz-key { margin: 8px 2px 0; font-size: var(--t-xs); color: var(--muted); }
+.cz-key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin: 0 4px 0 8px; vertical-align: -1px; }
+.cz-key i:first-child { margin-left: 0; }
+.cz-key .cz-hit { background: var(--hit); } .cz-key .cz-near { background: var(--near); } .cz-key .cz-far { background: var(--far); }
+.cz-sugg em { font-style: normal; color: var(--muted); font-size: var(--t-sm); margin-left: 4px; }
 
 /* ---- resultado ---- */
 .cz-end { display: grid; gap: 14px; }

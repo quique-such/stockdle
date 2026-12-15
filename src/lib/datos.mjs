@@ -132,7 +132,7 @@ export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), av
     nombre: u.nombre, ticker: u.ticker, sector: u.sector, pais: u.pais,
     cap: Math.round(capEur / 1e8) / 10, // miles de millones de euros, con un decimal
     div: Math.round(div * 100) / 100,   // %
-    salida: u.salida, empleados: u.empleados, sede: u.sede, historia: u.historia,
+    salida: u.salida, empleados: u.empleados, sede: u.sede, historia: u.historia, ...(u.alias ? { alias: u.alias } : {}),
     desde: fecha(serie[0].t), hasta: fecha(ultimo.t),
     serie: reduce(serie),
   };
