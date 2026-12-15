@@ -145,7 +145,8 @@ test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo 
   const ahora = new Date('2026-12-15T00:00:00Z'), cambios = { EURUSD: 1.1 }, s = series(['2026-07-31', 1e9]);
   const g = grafico(261, '2026-12-14');
   assert.equal(empresaDesde(u, g, s, cambios, ahora).div, 0, 'las que no reparten traen 0 (Amazon, Tesla)');
-  assert.throws(() => empresaDesde(u, grafico(261, '2026-10-01'), s, cambios, ahora), /parada/);
+  assert.throws(() => empresaDesde(u, grafico(261, '2026-11-23'), s, cambios, ahora), /parada/);
+  assert.equal(empresaDesde(u, grafico(261, '2026-12-07'), s, cambios, ahora).hasta, '2026-12-07', 'la semana en curso puede tardar en llegar: la anterior vale');
   assert.throws(() => empresaDesde(u, grafico(120, '2026-12-14'), s, cambios, ahora), /semanas de cotización/);
   assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 30]] }), s, cambios, ahora), /dividendo/);
   assert.throws(() => empresaDesde(u, g, series(), cambios, ahora), /acciones/);

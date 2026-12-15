@@ -18,8 +18,13 @@ export const PUNTOS = 130;
 /** Semanas de cotización mínimas: el gráfico es de cinco años, y uno más corto se vería distinto. */
 const MINIMO_SEMANAS = 240;
 
-/** Si el último cierre es más viejo que esto, la serie está parada y el «hoy» del gráfico mentiría. */
-const DIAS_SIN_COTIZAR = 10;
+/**
+ * Si la última semana del gráfico empezó hace más que esto, la serie está
+ * parada y el «hoy» del gráfico mentiría. Cada punto lleva la fecha del lunes
+ * de su semana, y la semana en curso a veces tarda en llegar: son los 7 días
+ * de esa semana y 10 de margen.
+ */
+const DIAS_SIN_COTIZAR = 17;
 
 /** Por encima de esto, la rentabilidad por dividendo es casi seguro un dato roto. */
 export const DIVIDENDO_MAXIMO = 20;
@@ -95,7 +100,7 @@ export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), av
   const serie = serieDe(grafico);
   if (serie.length < MINIMO_SEMANAS) fallo(`solo ${serie.length} semanas de cotización`);
   const ultimo = serie.at(-1);
-  if ((ahora - ultimo.t) / DIA > DIAS_SIN_COTIZAR) fallo(`el último cierre es del ${fecha(ultimo.t)}: la serie está parada`);
+  if ((ahora - ultimo.t) / DIA > DIAS_SIN_COTIZAR) fallo(`la última semana es la del ${fecha(ultimo.t)}: la serie está parada`);
 
   /* Londres cotiza en peniques (GBp): el dividendo también, así que su cociente no cambia; la capitalización sí. */
   const divisa = grafico.chart.result[0].meta.currency;

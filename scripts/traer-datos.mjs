@@ -53,7 +53,7 @@ async function principal() {
   if (process.argv.includes('--verificar')) return verifica();
   const { empresas: universo } = JSON.parse(await readFile(UNIVERSO, 'utf8'));
   let anteriores = new Map();
-  try { anteriores = new Map(JSON.parse(await readFile(SALIDA, 'utf8')).empresas.map((e) => [e.ticker, e])); } catch { /* primera vez */ }
+  try { anteriores = new Map(JSON.parse(await readFile(SALIDA, 'utf8')).empresas.map((e) => [e.ticker, e])); } catch (e) { if (e.code !== 'ENOENT') throw e; } // solo si aún no existe
 
   const cambios = {};
   for (const par of new Set(Object.values(PAR))) cambios[par] = cambioDe(await grafico(`${par}=X`));

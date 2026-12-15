@@ -57,16 +57,20 @@ function cargaPartida(no) {
   cierraSugerencias();
   clearInterval(cuentaAtras);
   const oculta = empresaDelDia(no, empresas), guardada = resultados()[no];
-  /* `deHoy` se fija al cargar: una partida empezada a las 23:50 y acabada a las 00:05 sigue contando para la racha (ver `cuentaParaRacha`). */
-  juego = { no, deHoy: no === numeroDelDia(), oculta, intentos: [], filas: [], done: false, won: false };
+  /* El calendario nombra una empresa que ya no está en los datos: se dice, en vez de romper la página. */
+  if (!oculta) return sinPartida(no);
+  /* `deHoy` se fija al cargar: una partida empezada a las 23:50 y acabada a las 00:05 sigue contando para la racha
+     (ver `cuentaParaRacha`), también si se vuelve a cargar por el camino (el calendario, otra pestaña). */
+  const deHoy = juego?.no === no ? juego.deHoy : no === numeroDelDia();
+  juego = { no, deHoy, oculta, intentos: [], filas: [], done: false, won: false };
   if (guardada) {
     /* Cada intento se guardó con su fila de casillas (`c`): aunque después cambien los datos, la partida se ve como se jugó.
-       Una empresa que ya no está en el juego se queda sin su fila. */
+       También si la empresa dicha ya no está en el juego: queda su ticker. */
     guardada.g.forEach((t, i) => {
-      const e = porTicker(t);
-      if (!e) return;
-      juego.intentos.push(e);
-      juego.filas.push(resultadosDe(guardada.c?.[i]) ? guardada.c[i] : filaDe(e, oculta));
+      const e = porTicker(t), fila = resultadosDe(guardada.c?.[i]) ? guardada.c[i] : e && filaDe(e, oculta);
+      if (!fila) return; // de antes de guardar las filas y ya sin empresa: no hay con qué pintarla
+      juego.intentos.push(e ?? { nombre: t, ticker: t });
+      juego.filas.push(fila);
     });
     juego.done = guardada.done;
     juego.won = guardada.won;
@@ -74,6 +78,17 @@ function cargaPartida(no) {
   if (juego.done) juego.acabadaEl = numeroDelDia();
   pinta();
   dibujaGrafico(true);
+}
+
+/** Un día sin empresa: solo el aviso y, si no es hoy, la salida a la partida de hoy. */
+function sinPartida(no) {
+  juego = null;
+  ['challenge', 'play', 'board', 'chart-card', 'date-badge'].forEach((id) => { $(id).hidden = true; });
+  $('date-label').textContent = '';
+  $('end').className = 'cz-card cz-end';
+  $('end').innerHTML = `<p class="cz-story">La empresa de este día ya no está en el juego.</p>${no === numeroDelDia() ? '' : `<div class="cz-next">${BOTON_HOY}</div>`}`;
+  $('end').hidden = false;
+  enlazaBotonHoy();
 }
 
 function guarda() {
@@ -130,6 +145,7 @@ const cuentaParaRacha = () => juego.deHoy && juego.no >= numeroDelDia() - 1;
  */
 function vigilaElDia() {
   const hoy = numeroDelDia();
+  if (!juego) return;
   if (!juego.deHoy || juego.no >= hoy) return;
   const aMedias = juego.intentos.length > 0 && !juego.done;
   const recienAcabada = juego.done && juego.acabadaEl >= hoy;
@@ -149,6 +165,7 @@ function pintaFecha() {
 function pinta(nuevo = false) {
   /* Una vez: las mismas pintan las pistas y anuncian la siguiente (una que no sale no se anuncia). */
   const lista = pistas(juego.oculta), n = juego.intentos.length;
+  $('chart-card').hidden = false; // un día sin empresa lo esconde
   pintaFecha();
   pintaReto();
   $('hints').innerHTML = lista.filter(([a]) => n >= a && !juego.done)
@@ -273,10 +290,10 @@ function leeReto() {
   const q = new URLSearchParams(location.search), no = Number(q.get('d')), codigo = q.get('r'), info = leeCodigoReto(codigo);
   /* Un día que no existe (o futuro, de un reloj adelantado) no es un reto. */
   if (!info || !Number.isInteger(no) || no < 1 || no > numeroDelDia()) return null;
-  /* Tu propio enlace (o uno con tu misma cuadrícula, que da igual) tampoco: no hay nada que enseñarte. */
+  /* Tu propio enlace (o uno con tu misma cuadrícula, que da igual) abre su día, pero no es un reto: no hay nada que enseñarte. */
   const mia = resultados()[no];
-  if (mia?.done && Array.isArray(mia.c) && codigoReto(mia.c, mia.won) === codigo) return null;
-  return { no, codigo, info };
+  const propio = Boolean(mia?.done) && Array.isArray(mia.c) && codigoReto(mia.c, mia.won) === codigo;
+  return { no, codigo, info, propio };
 }
 
 // ---------- Confeti ----------
@@ -310,7 +327,7 @@ function confeti() {
 }
 
 // ---------- Intentos ----------
-const sugerencias = () => coincidencias($('guess-input').value, empresas, juego.intentos);
+const sugerencias = () => (juego ? coincidencias($('guess-input').value, empresas, juego.intentos) : []);
 const yaProbada = (e) => `Ya has probado ${e.nombre}.`;
 
 /** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. */
@@ -445,7 +462,7 @@ function abreEstadisticas() {
 // ---------- Calendario ----------
 let mes = null;
 function abreCalendario() {
-  const d = fechaDe(juego.no);
+  const d = fechaDe(juego?.no ?? numeroDelDia());
   mes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
   pintaCalendario();
   $('calbox').hidden = false;
@@ -458,7 +475,7 @@ function pintaCalendario() {
   let html = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="cz-dow">${d}</div>`).join('') + '<div class="cz-blank"></div>'.repeat(hueco);
   for (let d = 1; d <= dias; d++) {
     const no = numeroDe(y, m, d), jugable = no >= 1 && no <= hoy, res = r[no];
-    const cls = [no === hoy ? 'cz-today' : '', res?.done ? (res.won ? 'cz-won' : 'cz-lostday') : '', no === juego.no ? 'cz-current' : ''].join(' ');
+    const cls = [no === hoy ? 'cz-today' : '', res?.done ? (res.won ? 'cz-won' : 'cz-lostday') : '', no === juego?.no ? 'cz-current' : ''].join(' ');
     html += `<button type="button" class="${cls}" data-no="${no}" ${jugable ? '' : 'disabled'} aria-label="Día ${d}">${d}</button>`;
   }
   $('cal').innerHTML = html;
@@ -494,10 +511,10 @@ export function arranca() {
   document.querySelectorAll('.cz-overlay').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o) o.hidden = true; }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.cz-overlay').forEach((o) => { o.hidden = true; }); });
   let redibujo = 0;
-  addEventListener('resize', () => { cancelAnimationFrame(redibujo); redibujo = requestAnimationFrame(() => dibujaGrafico(false)); });
+  addEventListener('resize', () => { cancelAnimationFrame(redibujo); redibujo = requestAnimationFrame(() => juego && dibujaGrafico(false)); });
   /* Otra pestaña ha jugado esta partida: el navegador avisa con `storage` (solo a las demás pestañas), y esta la vuelve a cargar al día. */
   addEventListener('storage', (e) => {
-    if (e.key !== `${GUARDADO}results`) return;
+    if (e.key !== `${GUARDADO}results` || !juego) return;
     const deEsta = (v) => { try { return JSON.stringify(JSON.parse(v ?? '{}')[juego.no] ?? null); } catch { return null; } };
     if (deEsta(e.oldValue) === deEsta(e.newValue)) return;
     cargaPartida(juego.no);
@@ -506,8 +523,9 @@ export function arranca() {
   setInterval(vigilaElDia, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) vigilaElDia(); });
 
-  reto = leeReto();
-  cargaPartida(reto?.no ?? numeroDelDia());
+  const llega = leeReto();
+  if (llega && !llega.propio) reto = llega;
+  cargaPartida(llega?.no ?? numeroDelDia());
   if (!reto && !store.get('seen', false)) {
     $('help').hidden = false;
     store.set('seen', true);
