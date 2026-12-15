@@ -1,0 +1,145 @@
+---
+/**
+ * Stockdle: adivina la empresa cotizada por su gráfico de cinco años.
+ *
+ * El HTML es fijo: el esqueleto y los modales. La partida, el reto que llega
+ * por `?d=…&r=…` y el resultado los pinta src/scripts/stockdle.mjs en el
+ * navegador.
+ */
+import Shell from '../layouts/Shell.astro';
+import DATOS from '../data/empresas.json';
+import { MAX_INTENTOS, NOMBRE, compara, etiquetaCasilla, lectura } from '../lib/juego.mjs';
+
+const titulo = `${NOMBRE}, adivina la empresa por su gráfico`;
+const descripcion = 'Cada día, una empresa cotizada oculta y su gráfico de cinco años. Tienes seis intentos para adivinarla. Juega y reta a tus amigos.';
+const total = DATOS.empresas.length;
+/* El ejemplo de la ayuda se calcula con los datos de verdad: si cambian, cambia con ellos. */
+const ejemplo = { dicha: DATOS.empresas.find((e) => e.ticker === 'ITX')!, oculta: DATOS.empresas.find((e) => e.ticker === 'TEF')! };
+const resultado = compara(ejemplo.dicha, ejemplo.oculta);
+const casillas = resultado.map((r, k) => ({ r, titulo: etiquetaCasilla(k, r) }));
+const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+---
+
+<Shell title={titulo} description={descripcion}>
+  <div class="cz">
+    <canvas class="cz-confetti" id="cz-confetti" hidden aria-hidden="true"></canvas>
+
+    <header class="cz-top">
+      <h1 class="cz-title">{NOMBRE}<span aria-hidden="true">_</span><small>Adivina la empresa por su gráfico</small></h1>
+      <div class="cz-tools">
+        <button class="cz-iconbtn" id="cz-btn-cal" aria-label="Juegos anteriores" title="Juegos anteriores" set:html={icono('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>')} />
+        <button class="cz-iconbtn" id="cz-btn-stats" aria-label="Estadísticas" title="Estadísticas" set:html={icono('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')} />
+        <button class="cz-iconbtn" id="cz-btn-help" aria-label="Cómo se juega" title="Cómo se juega" set:html={icono('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/>')} />
+      </div>
+    </header>
+
+    <div class="cz-challenge" id="cz-challenge" hidden></div>
+
+    <div class="cz-daterow">
+      <span class="cz-eyebrow" id="cz-date-label"></span>
+      <span class="cz-badge" id="cz-date-badge" hidden>No cuenta para la racha</span>
+    </div>
+
+    <section class="cz-card" id="cz-chart-card">
+      <div class="cz-chart-head">
+        <span class="cz-eyebrow">Gráfico de 5 años, sin escala</span>
+        <span class="cz-kpi cz-num" id="cz-chart-change"></span>
+      </div>
+      <canvas class="cz-chart" id="cz-chart" role="img" aria-label="Gráfico de precio de la empresa oculta"></canvas>
+      <div class="cz-chart-foot"><span>hace 5 años</span><span>hoy</span></div>
+      <div class="cz-hints" id="cz-hints"></div>
+    </section>
+
+    {/* Oculto hasta que hay partida: lo enseña `pinta()`. */}
+    <section class="cz-play" id="cz-play" hidden>
+      <div class="cz-play-head"><span>Intento <b id="cz-attempt" class="cz-num"></b> de {MAX_INTENTOS}<span class="cz-dots" id="cz-dots"></span></span><span id="cz-next-hint"></span></div>
+      <div class="cz-guess" id="cz-guess-box">
+        <input id="cz-guess-input" type="text" placeholder="Escribe una empresa… (p. ej. Inditex)" autocomplete="off" aria-label="Empresa" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-controls="cz-sugg" aria-expanded="false" />
+        <button class="cz-btn" id="cz-btn-guess" type="button">Probar</button>
+        <div class="cz-sugg" id="cz-sugg" role="listbox" aria-label="Empresas que casan" hidden></div>
+      </div>
+      <span class="cz-universe">{total} empresas: el IBEX 35 y las grandes de EE. UU. y Europa.</span>
+      <div class="cz-msg" id="cz-msg" aria-live="polite"></div>
+    </section>
+
+    <section class="cz-card cz-end" id="cz-end" hidden></section>
+
+    <section id="cz-board" hidden>
+      <div class="cz-legend"><div>Intento</div><div>Sector</div><div>País</div><div>Cap.</div><div>Div.</div></div>
+      <div class="cz-rows" id="cz-rows"></div>
+      <div class="cz-reading" id="cz-reading"></div>
+      <p class="cz-key"><i class="cz-hit"></i>igual <i class="cz-near"></i>cerca <i class="cz-far"></i>lejos. La flecha apunta hacia la oculta: hacia arriba, es más grande o reparte más.</p>
+    </section>
+
+    <noscript><p>Este juego necesita JavaScript para funcionar.</p></noscript>
+
+    <div class="cz-overlay" id="cz-help" hidden>
+      <div class="cz-modal" role="dialog" aria-modal="true" aria-labelledby="cz-help-title">
+        <h2 id="cz-help-title">Adivina la empresa por su gráfico</h2>
+        <ul>
+          <li>Cada día hay una empresa cotizada oculta. Ves su gráfico de cinco años sin nombre ni precios.</li>
+          <li>Escribe una empresa y pulsa Probar. Tienes <b>{MAX_INTENTOS} intentos</b>.</li>
+          <li>Cada intento te dice si acertaste el sector y el país, y si la oculta es más grande o paga más dividendo.</li>
+          <li>Verde es igual, amarillo es cerca y azul es lejos. La flecha apunta hacia la oculta.</li>
+        </ul>
+        <div class="cz-example">
+          <div class="cz-eyebrow">Ejemplo: has dicho {ejemplo.dicha.nombre} y la oculta era {ejemplo.oculta.nombre}</div>
+          <div class="cz-row"><div class="cz-name">{ejemplo.dicha.nombre}</div>{casillas.map((c) => <div class={`cz-tile cz-${c.r}`} title={c.titulo} aria-label={c.titulo}></div>)}</div>
+          <div class="cz-reading">{lectura(resultado).map((t, k) => <>{k > 0 && ', '}<b>{t}</b></>)}</div>
+        </div>
+        <details>
+          <summary>Ver leyenda completa</summary>
+          <h3>Sector</h3>
+          <div class="cz-keyrow"><div class="cz-tile cz-hit"></div><div>Mismo sector que la oculta</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-miss"></div><div>Otro sector</div></div>
+          <h3>País</h3>
+          <div class="cz-keyrow"><div class="cz-tile cz-hit"></div><div>Mismo país (el de su sede legal)</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-near"></div><div>Otro país del mismo continente</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-miss"></div><div>Otro continente</div></div>
+          <h3>Capitalización bursátil, en euros</h3>
+          <div class="cz-keyrow"><div class="cz-tile cz-hit"></div><div>Casi el mismo tamaño (una es menos de un 10 % mayor que la otra)</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-upNear"></div><div>Cerca: la oculta es algo más grande (hasta el doble)</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-downNear"></div><div>Cerca: la oculta es algo más pequeña (hasta la mitad)</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-up"></div><div>La oculta es mucho más grande que la que has dicho</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-down"></div><div>La oculta es mucho más pequeña</div></div>
+          <h3>Rentabilidad por dividendo (lo repartido en su último año de pagos)</h3>
+          <div class="cz-keyrow"><div class="cz-tile cz-hit"></div><div>Casi la misma (menos de 0,25 puntos de diferencia)</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-upNear"></div><div>Cerca: la oculta reparte algo más (hasta 1 punto)</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-downNear"></div><div>Cerca: la oculta reparte algo menos (hasta 1 punto)</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-up"></div><div>La oculta reparte bastante más dividendo</div></div>
+          <div class="cz-keyrow"><div class="cz-tile cz-down"></div><div>La oculta reparte bastante menos dividendo</div></div>
+          <p style="margin-top:8px">A partir del segundo fallo se desbloquean pistas: año de salida a bolsa, número de empleados, la ciudad de su sede y la inicial. La empresa cambia cada día a las 00:00 de Madrid.</p>
+        </details>
+        <button class="cz-btn cz-lg" id="cz-btn-help-close" type="button">Jugar</button>
+      </div>
+    </div>
+
+    <div class="cz-overlay" id="cz-statsbox" hidden>
+      <div class="cz-modal" role="dialog" aria-modal="true" aria-labelledby="cz-stats-title">
+        <h2 id="cz-stats-title">Estadísticas</h2>
+        <div id="cz-stats-body" style="display:grid;gap:12px"></div>
+        <div class="cz-note">Se guardan solo en este navegador: no hay cuentas ni servidor.</div>
+        <button class="cz-btn cz-ghost" id="cz-btn-stats-close" type="button">Cerrar</button>
+      </div>
+    </div>
+
+    <div class="cz-overlay" id="cz-calbox" hidden>
+      <div class="cz-modal" role="dialog" aria-modal="true" aria-labelledby="cz-cal-title-h">
+        <h2 id="cz-cal-title-h">Juegos anteriores</h2>
+        <p>Elige un día para jugar su empresa. Los días pasados no cuentan para la racha.</p>
+        <div class="cz-cal-head">
+          <button class="cz-iconbtn" id="cz-cal-prev" aria-label="Mes anterior" type="button" set:html={icono('<path d="M15 6l-6 6 6 6"/>')} />
+          <b id="cz-cal-title"></b>
+          <button class="cz-iconbtn" id="cz-cal-next" aria-label="Mes siguiente" type="button" set:html={icono('<path d="M9 6l6 6-6 6"/>')} />
+        </div>
+        <div class="cz-cal" id="cz-cal"></div>
+        <div class="cz-cal-legend"><span class="cz-w">Acertado</span><span class="cz-l">Fallado</span><span>Sin jugar</span></div>
+        <button class="cz-btn cz-ghost" id="cz-btn-cal-close" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    import { arranca } from '../scripts/stockdle.mjs';
+    arranca();
+  </script>
+</Shell>
