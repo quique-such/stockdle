@@ -46,7 +46,7 @@ npm run datos ITX    # solo los de una empresa
 npm run calendario   # rehace los días aún no jugados del calendario
 ```
 
-Cada push a `main` pasa los tests, compila y publica el sitio en GitHub Pages (`.github/workflows/publicar.yml`). Si un test falla, no se publica.
+Cada PR pasa los tests y compila, y cada push a `main` además publica el sitio en GitHub Pages (`.github/workflows/publicar.yml`). Si un test falla, no se publica.
 
 ## Contenido
 
