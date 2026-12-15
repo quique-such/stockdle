@@ -1,5 +1,3 @@
-import CALENDARIO from '../../datos/calendario.json' with { type: 'json' };
-
 /**
  * Las reglas de Cotizadle, sin DOM ni red. Las usan la página
  * (src/scripts/cotizadle.mjs), los scripts de datos y los tests.
@@ -118,12 +116,11 @@ export function segundosHastaMedianoche(fecha = new Date()) {
 }
 
 /**
- * La empresa oculta de la partida `no`: la de su día en el calendario
- * (datos/calendario.json, que ya lleva los días editoriales). Si se acaba,
- * vuelve a empezar, para no romper el juego; un test avisa antes de que pase
- * (tests/datos.test.mjs).
+ * La empresa oculta de la partida `no`: la de su día en `calendario` (los
+ * `dias` de datos/calendario.json). Si se acaba, vuelve a empezar, para no
+ * romper el juego; un test avisa antes de que pase (tests/datos.test.mjs).
  */
-export function empresaDelDia(no, empresas, calendario = CALENDARIO.dias) {
+export function empresaDelDia(no, empresas, calendario) {
   const ticker = calendario[(no - 1) % calendario.length];
   return empresas.find((e) => e.ticker === ticker);
 }
@@ -223,11 +220,18 @@ export function claves(e) {
   return k;
 }
 
-/** Las empresas que casan con lo escrito (nombre que lo contiene o ticker que empieza así), sin las ya dichas. */
+/**
+ * Las empresas que casan con lo escrito (nombre que lo contiene o ticker que
+ * empieza así), sin las ya dichas. Primero el ticker exacto, luego los tickers
+ * y los nombres que empiezan así y al final el resto: con «T» sale AT&T, y no
+ * solo las ocho primeras que tienen una te.
+ */
 export function coincidencias(q, empresas, yaDichas = [], max = 8) {
   const n = normaliza(q);
   if (!n) return [];
-  return empresas.filter((e) => !yaDichas.includes(e) && (claves(e).nombre.includes(n) || claves(e).ticker.startsWith(n))).slice(0, max);
+  const orden = (e) => { const k = claves(e); return k.ticker === n ? 0 : k.ticker.startsWith(n) ? 1 : k.nombre.startsWith(n) ? 2 : 3; };
+  return empresas.filter((e) => !yaDichas.includes(e) && (claves(e).nombre.includes(n) || claves(e).ticker.startsWith(n)))
+    .map((e) => [orden(e), e]).sort((a, b) => a[0] - b[0]).slice(0, max).map(([, e]) => e);
 }
 
 /**

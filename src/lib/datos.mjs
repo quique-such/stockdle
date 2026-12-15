@@ -58,7 +58,7 @@ const DIA = 864e5;
  */
 const ANO_DE_PAGOS = 300;
 
-/** Si el último pago es más viejo que esto, la empresa ha dejado de repartir. */
+/** Si el último pago es más viejo que esto, la empresa ha dejado de repartir. Hasta el doble se avisa: puede que solo falte el dato. */
 const DIVIDENDO_CADUCADO = 400;
 
 /** Los pagos del año que acaba en el pago `ultimo`. */
@@ -69,12 +69,14 @@ const anoHasta = (pagos, ultimo) => (ultimo ? pagos.filter((p) => p.t <= ultimo.
  * `diferencia` de pagos con el año anterior. Con menos pagos, puede que a
  * Yahoo le falte alguno y la rentabilidad salga baja; con más, que haya uno
  * extraordinario o que algo se cuente dos veces. Las dos cosas hay que mirarlas.
+ * `caducado`: repartía hasta hace poco y ya no hay pagos recientes.
  */
 export function dividendoAnual(grafico, ahora = new Date()) {
   const pagos = Object.values(grafico?.chart?.result?.[0]?.events?.dividends ?? {})
     .filter((p) => p.amount > 0).map((p) => ({ t: p.date * 1000, importe: p.amount })).sort((a, b) => a.t - b.t);
   const ultimo = pagos.at(-1);
-  if (!ultimo || ahora - ultimo.t > DIVIDENDO_CADUCADO * DIA) return { importe: 0, diferencia: 0 };
+  const sinPagar = ultimo ? (ahora - ultimo.t) / DIA : Infinity;
+  if (sinPagar > DIVIDENDO_CADUCADO) return { importe: 0, diferencia: 0, caducado: sinPagar <= 2 * DIVIDENDO_CADUCADO };
   const este = anoHasta(pagos, ultimo), anterior = anoHasta(pagos, pagos.findLast((p) => p.t <= ultimo.t - ANO_DE_PAGOS * DIA));
   return { importe: este.reduce((s, p) => s + p.importe, 0), diferencia: anterior.length ? este.length - anterior.length : 0 };
 }
@@ -118,7 +120,8 @@ export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), av
   if (!(acciones > 0)) fallo('sin acciones en circulación (ponlas a mano en «acciones»)');
   const capEur = (acciones * ultimo.precio) / (peniques ? 100 : 1) / (par ? cambios[par] : 1);
 
-  const { importe, diferencia } = u.dividendo == null ? dividendoAnual(grafico, ahora) : { importe: u.dividendo, diferencia: 0 };
+  const { importe, diferencia, caducado } = u.dividendo == null ? dividendoAnual(grafico, ahora) : { importe: u.dividendo, diferencia: 0 };
+  if (caducado) avisa(`${u.simbolo}: su último dividendo tiene más de ${DIVIDENDO_CADUCADO} días y sale con un 0 %; si sigue repartiendo, pon el importe anual a mano en «dividendo»`);
   const n = Math.abs(diferencia), pagos = `${n} pago${n > 1 ? 's' : ''} de dividendo`;
   if (diferencia < 0) avisa(`${u.simbolo}: ${pagos} menos que el año anterior; si a Yahoo le falta alguno, pon el importe anual a mano en «dividendo»`);
   if (diferencia > 0) avisa(`${u.simbolo}: ${pagos} más que el año anterior; si no es un pago extraordinario, pon el importe anual a mano en «dividendo»`);

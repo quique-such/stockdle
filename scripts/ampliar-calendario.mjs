@@ -1,8 +1,10 @@
 /**
  * Escribe `datos/calendario.json`: qué empresa toca cada día.
  *
- *   node scripts/ampliar-calendario.mjs             # hasta el 31-dic-2027
+ *   node scripts/ampliar-calendario.mjs             # hasta dentro de 400 días
  *   node scripts/ampliar-calendario.mjs 2028-12-31  # hasta esa fecha
+ *
+ * Nunca lo acorta: si ya llega más lejos, se queda con lo que tiene.
  *
  * Por qué un fichero y no una fórmula
  * ═══════════════════════════════════
@@ -24,6 +26,9 @@ import { numeroDelDia } from '../src/lib/juego.mjs';
 
 /** Días por delante de hoy que tampoco se tocan: entre rehacer el calendario y publicarlo pueden pasar unos días. */
 const MARGEN = 7;
+
+/** Sin fecha en la línea de órdenes, hasta dónde llega el calendario contando desde hoy. */
+const POR_DELANTE = 400;
 
 /** Días mínimos entre dos apariciones de la misma empresa: el universo menos un margen para poder elegir. */
 export const separacion = (n) => Math.max(1, n - 8);
@@ -64,7 +69,7 @@ export function amplia(dias, tickers, hasta, { congelados = 0 } = {}) {
 }
 
 async function principal() {
-  const hasta = numeroDelDia(new Date(`${process.argv[2] ?? '2027-12-31'}T12:00:00Z`));
+  const hasta = process.argv[2] ? numeroDelDia(new Date(`${process.argv[2]}T12:00:00Z`)) : numeroDelDia() + POR_DELANTE;
   const { empresas } = JSON.parse(await readFile(UNIVERSO, 'utf8'));
   let actual = { dias: [], congelado: 0 };
   /* Solo si no existe: con un fichero roto (un merge a medias) hay que parar, no rehacer los días ya jugados. */
@@ -72,7 +77,7 @@ async function principal() {
   /* Lo que ya estaba congelado, más lo que se haya servido desde entonces y lo que se servirá antes de que esto se publique. */
   const servidos = numeroDelDia() + MARGEN;
   const congelados = Math.min(actual.dias.length, Math.max(actual.congelado ?? 0, servidos));
-  const dias = amplia(actual.dias, empresas.map((e) => e.ticker), Math.max(hasta, congelados), { congelados });
+  const dias = amplia(actual.dias, empresas.map((e) => e.ticker), Math.max(hasta, actual.dias.length), { congelados });
   const congelado = Math.max(congelados, Math.min(dias.length, servidos));
   await writeFile(CALENDARIO, `${JSON.stringify({
     _leeme: 'dias[0] es la partida nº 1 (1-dic-2026). Lo escribe scripts/ampliar-calendario.mjs: los «congelado» primeros días ya se han servido y no cambian nunca; el resto se puede rehacer.',

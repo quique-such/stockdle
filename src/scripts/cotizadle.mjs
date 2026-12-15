@@ -14,6 +14,7 @@ import {
   resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
 import DATOS from '../data/empresas.json';
+import CALENDARIO from '../../datos/calendario.json';
 
 /** Las empresas del juego: van dentro del código de la página. */
 const empresas = DATOS.empresas;
@@ -56,7 +57,7 @@ function cargaPartida(no) {
   /* La lista de sugerencias y la cuenta atrás son de la partida anterior. */
   cierraSugerencias();
   clearInterval(cuentaAtras);
-  const oculta = empresaDelDia(no, empresas), guardada = resultados()[no];
+  const oculta = empresaDelDia(no, empresas, CALENDARIO.dias), guardada = resultados()[no];
   /* El calendario nombra una empresa que ya no está en los datos: se dice, en vez de romper la página. */
   if (!oculta) return sinPartida(no);
   /* `deHoy` se fija al cargar: una partida empezada a las 23:50 y acabada a las 00:05 sigue contando para la racha

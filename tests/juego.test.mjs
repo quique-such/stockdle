@@ -143,4 +143,8 @@ test('el buscador ignora tildes y mayúsculas, busca por ticker y no repite lo y
   assert.deepEqual(coincidencias('it', lista).map((x) => x.ticker), ['ITX']);
   assert.deepEqual(coincidencias('it', lista, [lista[1]]), []);
   assert.deepEqual(coincidencias('  ', lista), []);
+  /* Un ticker corto no se pierde entre los nombres que llevan esa letra: primero el ticker exacto, luego los que empiezan así. */
+  const muchas = [...['Inditex', 'Santander', 'Telefónica', 'Microsoft', 'Tesla', 'Meta', 'Netflix', 'Intel', 'Total'].map((nombre, i) => e(`X${i}`, { nombre })), e('TTE', { nombre: 'Otra' }), e('T', { nombre: 'AT&T' })];
+  assert.deepEqual(coincidencias('t', muchas).slice(0, 4).map((x) => x.nombre), ['AT&T', 'Otra', 'Telefónica', 'Tesla']);
+  assert.equal(coincidencias('t', muchas).length, 8);
 });

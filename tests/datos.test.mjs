@@ -75,7 +75,8 @@ test('ampliar no toca los días congelados, y una empresa nueva entra en los dem
 });
 
 test('la empresa del día sale del calendario fijo', () => {
-  assert.equal(empresaDelDia(1, empresas).ticker, calendario[0]);
+  assert.equal(empresaDelDia(1, empresas, calendario).ticker, calendario[0]);
+  assert.ok(calendario.every((_, i) => empresaDelDia(i + 1, empresas, calendario)), 'todos los días tienen empresa');
 });
 
 /** Un `chart` de Yahoo: `n` cierres semanales que acaban en `hasta`, con sus dividendos. */
@@ -102,8 +103,9 @@ test('el dividendo es lo repartido en el año que acaba en el último pago', () 
   assert.deepEqual(dividendoAnual(grafico(261, '2026-05-10', { dividendos: [['2025-05-14', 2], ['2026-05-06', 2.2]] }), new Date('2026-05-10T00:00:00Z')).importe, 2.2, 'ni justo después de pagarlo');
   assert.deepEqual(div(['2024-12-02', 1], ['2025-03-03', 1], ['2025-06-02', 1], ['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1.5]), { importe: 4.5, diferencia: 0 }, 'cuatro trimestrales, no cinco');
   assert.deepEqual(div(['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-05-04', 6], ['2026-06-01', 1], ['2026-09-01', 1]), { importe: 10, diferencia: 4 }, 'un extraordinario cuenta, y un año con más pagos que el anterior se avisa');
-  assert.deepEqual(div(), { importe: 0, diferencia: 0 }, 'las que no reparten');
-  assert.deepEqual(div(['2025-06-01', 3]), { importe: 0, diferencia: 0 }, 'la que dejó de repartir hace más de un año');
+  assert.deepEqual(div(), { importe: 0, diferencia: 0, caducado: false }, 'las que no reparten');
+  assert.deepEqual(div(['2024-05-05', 3], ['2025-05-05', 3]), { importe: 0, diferencia: 0, caducado: true }, 'la que repartía hasta hace poco: un 0 %, pero se avisa');
+  assert.deepEqual(div(['2023-06-01', 3]), { importe: 0, diferencia: 0, caducado: false }, 'la que dejó de repartir hace años');
   assert.deepEqual(div(['2025-04-23', 1.17], ['2025-07-30', 0.74], ['2026-08-07', 0.76]), { importe: 0.76, diferencia: -1 }, 'un pago menos que el año anterior: puede que falte en los datos');
   assert.deepEqual(div(['2024-06-18', 2], ['2025-06-20', 2], ['2026-05-11', 2.1]), { importe: 2.1, diferencia: 0 }, 'ni si se adelanta más de un mes');
   assert.deepEqual(div(['2025-01-30', 1], ['2025-07-10', 2], ['2026-01-30', 1], ['2026-06-05', 2]), { importe: 3, diferencia: 0 }, 'lo mismo con un pago semestral');
@@ -145,6 +147,8 @@ test('una empresa: capitalización en euros, dividendo en % y lo escrito a mano 
   assert.match(avisos.join(), /1 pago de dividendo menos/, 'avisa si puede faltar un pago');
   empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2025-06-20', 1], ['2026-03-02', 1], ['2026-06-19', 1]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a));
   assert.match(avisos[1], /1 pago de dividendo más que el año anterior/, 'y si hay alguno de más');
+  assert.equal(empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2025-05-05', 3]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a)).div, 0);
+  assert.match(avisos[2], /último dividendo tiene más de 400 días/, 'y si el último pago ha caducado');
 });
 
 test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo roto, sin acciones, sector, país o divisa desconocidos', () => {
