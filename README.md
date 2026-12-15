@@ -61,6 +61,6 @@ npm run calendario   # rehace los días aún no jugados del calendario
 
 - Los datos se actualizan a mano, con `npm run datos`: el «hoy» del gráfico es el día de la última actualización.
 - Las frases de historia, los años de salida a bolsa, los empleados y las sedes están sin revisar una a una.
-- A Heineken le falta en Yahoo el dividendo de abril de 2026 y su rentabilidad sale baja. El script avisa también de Ferrovial, Mapfre, Sacyr y Unicaja, que han hecho un pago menos que el año anterior: hay que comprobar si es real.
+- A Heineken le falta en Yahoo el dividendo de abril de 2026 y su rentabilidad sale baja. El script avisa además de las empresas que han hecho más o menos pagos que el año anterior (once en la última actualización): hay que comprobar una a una si es real o un fallo del dato.
 - No hay forma de retirar una empresa que ya ha salido en el calendario.
 - La respuesta se puede ver en el código de la página, porque el calendario viaja con ella.

@@ -43,7 +43,7 @@ test('cada gráfico tiene sus puntos, en base 1 y con cinco años de historia', 
   }
 });
 
-const { dias: calendario } = lee('datos/calendario.json');
+const { dias: calendario, congelado } = lee('datos/calendario.json');
 
 test('el calendario fijo solo nombra empresas del universo', () => {
   const tickers = new Set(empresas.map((e) => e.ticker));
@@ -54,10 +54,11 @@ test('el calendario fijo llega por lo menos a dentro de 60 días (si falla: npm 
   assert.ok(calendario.length >= numeroDelDia() + 60, `acaba en el día ${calendario.length}`);
 });
 
-test('en el calendario fijo una empresa no vuelve a salir hasta pasados los días de separación', () => {
+test('en los días aún no congelados del calendario, una empresa no vuelve a salir hasta pasados los días de separación', () => {
+  /* Los congelados se sortearon con el universo de entonces, quizá más pequeño: ya no se pueden rehacer ni se les exige la separación de hoy. */
   const sep = separacion(empresas.length), ultima = {};
   calendario.forEach((t, i) => {
-    if (t in ultima) assert.ok(i - ultima[t] >= sep, `${t}: días ${ultima[t] + 1} y ${i + 1}`);
+    if (t in ultima && i >= congelado) assert.ok(i - ultima[t] >= sep, `${t}: días ${ultima[t] + 1} y ${i + 1}`);
     ultima[t] = i;
   });
 });
@@ -97,12 +98,16 @@ test('los cierres llegan con huecos y sin orden: se ordenan y se limpian', () =>
 
 test('el dividendo es lo repartido en el año que acaba en el último pago', () => {
   const ahora = new Date('2026-12-15T00:00:00Z'), div = (...dividendos) => dividendoAnual(grafico(261, '2026-12-14', { dividendos }), ahora);
-  assert.deepEqual(div(['2025-05-14', 2], ['2026-05-06', 2.2]), { importe: 2.2, faltan: 0 }, 'un pago anual que se adelanta unos días no cuenta dos veces');
+  assert.deepEqual(div(['2025-05-14', 2], ['2026-05-06', 2.2]), { importe: 2.2, diferencia: 0 }, 'un pago anual que se adelanta unos días no cuenta dos veces');
   assert.deepEqual(dividendoAnual(grafico(261, '2026-05-10', { dividendos: [['2025-05-14', 2], ['2026-05-06', 2.2]] }), new Date('2026-05-10T00:00:00Z')).importe, 2.2, 'ni justo después de pagarlo');
-  assert.equal(div(['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1.5]).importe, 4.5, 'cuatro trimestrales, no cinco');
-  assert.deepEqual(div(), { importe: 0, faltan: 0 }, 'las que no reparten');
-  assert.deepEqual(div(['2025-06-01', 3]), { importe: 0, faltan: 0 }, 'la que dejó de repartir hace más de un año');
-  assert.deepEqual(div(['2025-04-23', 1.17], ['2025-07-30', 0.74], ['2026-08-07', 0.76]), { importe: 0.76, faltan: 1 }, 'un pago menos que el año anterior: puede que falte en los datos');
+  assert.deepEqual(div(['2024-12-02', 1], ['2025-03-03', 1], ['2025-06-02', 1], ['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1.5]), { importe: 4.5, diferencia: 0 }, 'cuatro trimestrales, no cinco');
+  assert.deepEqual(div(['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-05-04', 6], ['2026-06-01', 1], ['2026-09-01', 1]), { importe: 10, diferencia: 4 }, 'un extraordinario cuenta, y un año con más pagos que el anterior se avisa');
+  assert.deepEqual(div(), { importe: 0, diferencia: 0 }, 'las que no reparten');
+  assert.deepEqual(div(['2025-06-01', 3]), { importe: 0, diferencia: 0 }, 'la que dejó de repartir hace más de un año');
+  assert.deepEqual(div(['2025-04-23', 1.17], ['2025-07-30', 0.74], ['2026-08-07', 0.76]), { importe: 0.76, diferencia: -1 }, 'un pago menos que el año anterior: puede que falte en los datos');
+  assert.deepEqual(div(['2024-06-18', 2], ['2025-06-20', 2], ['2026-05-11', 2.1]), { importe: 2.1, diferencia: 0 }, 'ni si se adelanta más de un mes');
+  assert.deepEqual(div(['2025-01-30', 1], ['2025-07-10', 2], ['2026-01-30', 1], ['2026-06-05', 2]), { importe: 3, diferencia: 0 }, 'lo mismo con un pago semestral');
+  assert.deepEqual(div(['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1]), { importe: 3, diferencia: 0 }, 'la que empieza a repartir no tiene año anterior con el que comparar');
 });
 
 test('las acciones en circulación son las del dato más reciente', () => {
@@ -138,6 +143,8 @@ test('una empresa: capitalización en euros, dividendo en % y lo escrito a mano 
   const avisos = [];
   empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2025-04-23', 1], ['2025-07-30', 1], ['2026-08-07', 1]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a));
   assert.match(avisos.join(), /1 pago de dividendo menos/, 'avisa si puede faltar un pago');
+  empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2025-06-20', 1], ['2026-03-02', 1], ['2026-06-19', 1]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a));
+  assert.match(avisos[1], /1 pago de dividendo más que el año anterior/, 'y si hay alguno de más');
 });
 
 test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo roto, sin acciones, sector, país o divisa desconocidos', () => {

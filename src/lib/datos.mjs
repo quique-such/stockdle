@@ -50,8 +50,13 @@ export function reduce(serie, n = PUNTOS) {
 
 const DIA = 864e5;
 
-/** Un año de dividendos son los pagos de los 335 días que acaban en el último pago: caben cuatro trimestrales y uno solo anual, aunque la fecha baile unas semanas de un año a otro. */
-const ANO_DE_PAGOS = 335;
+/**
+ * Un año de dividendos son los pagos de los 300 días que acaban en el último
+ * pago. Caben cuatro trimestrales (el más viejo, a unos 273 días) y se queda
+ * fuera el mismo pago del año anterior aunque este año se haya adelantado dos
+ * meses. No vale para quien pague cada mes: en el juego no hay ninguna.
+ */
+const ANO_DE_PAGOS = 300;
 
 /** Si el último pago es más viejo que esto, la empresa ha dejado de repartir. */
 const DIVIDENDO_CADUCADO = 400;
@@ -60,17 +65,18 @@ const DIVIDENDO_CADUCADO = 400;
 const anoHasta = (pagos, ultimo) => (ultimo ? pagos.filter((p) => p.t <= ultimo.t && p.t > ultimo.t - ANO_DE_PAGOS * DIA) : []);
 
 /**
- * Lo repartido en el último año, en la unidad en la que cotiza, y cuántos
- * pagos `faltan` respecto al año anterior: a veces Yahoo no trae alguno, y
- * entonces la rentabilidad sale más baja de lo que es.
+ * Lo repartido en el último año, en la unidad en la que cotiza, y la
+ * `diferencia` de pagos con el año anterior. Con menos pagos, puede que a
+ * Yahoo le falte alguno y la rentabilidad salga baja; con más, que haya uno
+ * extraordinario o que algo se cuente dos veces. Las dos cosas hay que mirarlas.
  */
 export function dividendoAnual(grafico, ahora = new Date()) {
   const pagos = Object.values(grafico?.chart?.result?.[0]?.events?.dividends ?? {})
     .filter((p) => p.amount > 0).map((p) => ({ t: p.date * 1000, importe: p.amount })).sort((a, b) => a.t - b.t);
   const ultimo = pagos.at(-1);
-  if (!ultimo || ahora - ultimo.t > DIVIDENDO_CADUCADO * DIA) return { importe: 0, faltan: 0 };
+  if (!ultimo || ahora - ultimo.t > DIVIDENDO_CADUCADO * DIA) return { importe: 0, diferencia: 0 };
   const este = anoHasta(pagos, ultimo), anterior = anoHasta(pagos, pagos.findLast((p) => p.t <= ultimo.t - ANO_DE_PAGOS * DIA));
-  return { importe: este.reduce((s, p) => s + p.importe, 0), faltan: Math.max(0, anterior.length - este.length) };
+  return { importe: este.reduce((s, p) => s + p.importe, 0), diferencia: anterior.length ? este.length - anterior.length : 0 };
 }
 
 /** Las acciones en circulación más recientes de un `timeseries` de Yahoo, o null. */
@@ -112,8 +118,10 @@ export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), av
   if (!(acciones > 0)) fallo('sin acciones en circulación (ponlas a mano en «acciones»)');
   const capEur = (acciones * ultimo.precio) / (peniques ? 100 : 1) / (par ? cambios[par] : 1);
 
-  const { importe, faltan } = u.dividendo == null ? dividendoAnual(grafico, ahora) : { importe: u.dividendo, faltan: 0 };
-  if (faltan) avisa(`${u.simbolo}: ${faltan} pago${faltan > 1 ? 's' : ''} de dividendo menos que el año anterior; si a Yahoo le falta alguno, pon el importe anual a mano en «dividendo»`);
+  const { importe, diferencia } = u.dividendo == null ? dividendoAnual(grafico, ahora) : { importe: u.dividendo, diferencia: 0 };
+  const n = Math.abs(diferencia), pagos = `${n} pago${n > 1 ? 's' : ''} de dividendo`;
+  if (diferencia < 0) avisa(`${u.simbolo}: ${pagos} menos que el año anterior; si a Yahoo le falta alguno, pon el importe anual a mano en «dividendo»`);
+  if (diferencia > 0) avisa(`${u.simbolo}: ${pagos} más que el año anterior; si no es un pago extraordinario, pon el importe anual a mano en «dividendo»`);
   const div = (importe / ultimo.precio) * 100;
   if (div > DIVIDENDO_MAXIMO) fallo(`rentabilidad por dividendo de ${div.toFixed(1)} %: revisa el dato`);
 
