@@ -1,0 +1,235 @@
+import CALENDARIO from '../../datos/calendario.json' with { type: 'json' };
+
+/**
+ * Las reglas de Cotizadle, sin DOM ni red. Las usan la página
+ * (src/scripts/cotizadle.mjs), los scripts de datos y los tests.
+ */
+
+export const MAX_INTENTOS = 6;
+
+/** La partida nº 1 es el 1 de diciembre de 2026, hora de Madrid. */
+export const EPOCH_UTC = Date.UTC(2026, 11, 1);
+
+/**
+ * Días con empresa elegida a mano: nº de partida → ticker (por ejemplo, el día
+ * que una empresa presenta resultados). Lo usa scripts/ampliar-calendario.mjs
+ * para escribir esos días en datos/calendario.json, que es de donde sale la
+ * empresa de cada día (un test comprueba que coinciden).
+ */
+export const EDITORIAL = {};
+
+/** Código ISO del país → nombre, bandera y continente (para la casilla «cerca»). */
+export const PAISES = {
+  ES: ['España', '🇪🇸', 'Europa'],
+  US: ['Estados Unidos', '🇺🇸', 'América'],
+  FR: ['Francia', '🇫🇷', 'Europa'],
+  DE: ['Alemania', '🇩🇪', 'Europa'],
+  NL: ['Países Bajos', '🇳🇱', 'Europa'],
+  CH: ['Suiza', '🇨🇭', 'Europa'],
+  DK: ['Dinamarca', '🇩🇰', 'Europa'],
+  GB: ['Reino Unido', '🇬🇧', 'Europa'],
+  IT: ['Italia', '🇮🇹', 'Europa'],
+  SE: ['Suecia', '🇸🇪', 'Europa'],
+  LU: ['Luxemburgo', '🇱🇺', 'Europa'],
+  BE: ['Bélgica', '🇧🇪', 'Europa'],
+  PT: ['Portugal', '🇵🇹', 'Europa'],
+};
+
+/** Los sectores del juego: una empresa del universo con otro no entra. */
+export const SECTORES = [
+  'Tecnología', 'Finanzas', 'Consumo cíclico', 'Consumo básico', 'Salud', 'Energía',
+  'Servicios públicos', 'Industria', 'Comunicación', 'Materiales', 'Inmobiliario',
+];
+
+/*
+ * Capitalización y dividendo, en tres niveles: casi igual (verde), cerca con
+ * su flecha (amarillo) y lejos (flecha). Verde es «menos de» y amarillo
+ * «hasta», como dice la ayuda. La capitalización se mide en veces (la mayor
+ * entre la menor: menos de 1,1 es verde, hasta 2 amarillo) y el dividendo en
+ * puntos (menos de 0,25 verde, hasta 1 amarillo). Las dos, con enteros, en las
+ * unidades en que vienen redondeadas (décimas de millardo y centésimas de
+ * punto): con decimales, 3,3 / 3 da 1,0999999999999999 y 2,24 − 1,99 da
+ * 0,2500000000000002, y un límite exacto caería de un lado o del otro según
+ * la pareja. Con las 128 empresas, de cada 100 parejas salen ~3 verdes y ~21
+ * amarillas en capitalización, y ~7 y ~20 en dividendo.
+ */
+const CAP_IGUAL = 11, CAP_CERCA = 2; // verde: la mayor por 10 es menos que la menor por 11
+const DIV_IGUAL = 25, DIV_CERCA = 100; // centésimas de punto
+
+/* Cerca (upNear/downNear) se comparte como 🟨, sin flecha: para enseñar cómo te fue, la dirección sobra. */
+export const EMOJI = { hit: '🟩', near: '🟨', upNear: '🟨', downNear: '🟨', miss: '❌', up: '🔼', down: '🔽' };
+
+/** El nombre de cada casilla y lo que dice cada resultado, en el orden de `compara`. */
+export const ETIQUETAS = ['Sector', 'País', 'Capitalización', 'Dividendo'];
+export const TEXTOS = [
+  { hit: 'mismo sector', miss: 'otro sector' },
+  { hit: 'mismo país', near: 'otro país del mismo continente', miss: 'otro continente' },
+  { hit: 'casi el mismo tamaño', upNear: 'la oculta es algo más grande', downNear: 'la oculta es algo más pequeña', up: 'la oculta es mucho más grande', down: 'la oculta es mucho más pequeña' },
+  { hit: 'casi el mismo dividendo', upNear: 'la oculta reparte algo más', downNear: 'la oculta reparte algo menos', up: 'la oculta reparte bastante más dividendo', down: 'la oculta reparte bastante menos dividendo' },
+];
+
+/**
+ * Compara un intento con la empresa oculta: [sector, país, capitalización, dividendo].
+ * `up`/`down` dicen hacia dónde está la OCULTA respecto al intento, y
+ * `upNear`/`downNear` lo mismo cuando está cerca.
+ */
+export function compara(intento, oculta) {
+  const sector = intento.sector === oculta.sector ? 'hit' : 'miss';
+  const pais = intento.pais === oculta.pais ? 'hit'
+    : PAISES[intento.pais]?.[2] === PAISES[oculta.pais]?.[2] ? 'near' : 'miss';
+  const a = Math.round(intento.cap * 10), b = Math.round(oculta.cap * 10), mayor = Math.max(a, b), menor = Math.min(a, b);
+  const cap = nivel(mayor * 10 < menor * CAP_IGUAL, mayor <= menor * CAP_CERCA, b > a);
+  const dd = Math.round((oculta.div - intento.div) * 100), cd = Math.abs(dd);
+  const div = nivel(cd < DIV_IGUAL, cd <= DIV_CERCA, dd > 0);
+  return [sector, pais, cap, div];
+}
+
+/** La casilla de una cifra: igual, cerca (con su flecha) o lejos (la flecha). */
+const nivel = (igual, cerca, sube) => (igual ? 'hit' : `${sube ? 'up' : 'down'}${cerca ? 'Near' : ''}`);
+
+/** Las partes de una fecha en hora de Madrid. */
+/* Uno para todo el módulo: la cuenta atrás lo usa varias veces por segundo. */
+const RELOJ_MADRID = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Madrid', year: 'numeric', month: 'numeric', day: 'numeric',
+  hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23',
+});
+
+export function madrid(fecha = new Date()) {
+  const p = {};
+  RELOJ_MADRID.formatToParts(fecha).forEach((x) => { if (x.type !== 'literal') p[x.type] = Number(x.value); });
+  return p;
+}
+
+/** El nº de partida del día `d` del mes `m` (0-11) del año `y`. */
+export const numeroDe = (y, m, d) => Math.round((Date.UTC(y, m, d) - EPOCH_UTC) / 864e5) + 1;
+
+/** El nº de partida de una fecha: cambia a las 00:00 de Madrid, para todo el mundo. */
+export function numeroDelDia(fecha = new Date()) {
+  const p = madrid(fecha);
+  return numeroDe(p.year, p.month - 1, p.day);
+}
+
+/** La fecha (a medianoche UTC) de una partida, para pintarla con `timeZone: 'UTC'`. */
+export const fechaDe = (no) => new Date(EPOCH_UTC + (no - 1) * 864e5);
+
+/**
+ * Segundos que faltan para las próximas 00:00 de Madrid, contados en tiempo
+ * real: el día del cambio de hora tiene 23 o 25 horas, y restar la hora de
+ * reloj a 24 h daría una hora de más o de menos.
+ */
+export function segundosHastaMedianoche(fecha = new Date()) {
+  const p = madrid(fecha);
+  const manana = Date.UTC(p.year, p.month - 1, p.day + 1);
+  /* Madrid va a UTC+1 o UTC+2: de las dos, la que en Madrid da las 00:00 de mañana. */
+  const medianoche = [1, 2].map((h) => manana - h * 3600e3).find((t) => madrid(new Date(t)).hour === 0);
+  return Math.ceil((medianoche - fecha.getTime()) / 1000);
+}
+
+/**
+ * La empresa oculta de la partida `no`: la de su día en el calendario
+ * (datos/calendario.json, que ya lleva los días editoriales). Si se acaba,
+ * vuelve a empezar, para no romper el juego; un test avisa antes de que pase
+ * (tests/datos.test.mjs).
+ */
+export function empresaDelDia(no, empresas, calendario = CALENDARIO.dias) {
+  const ticker = calendario[(no - 1) % calendario.length];
+  return empresas.find((e) => e.ticker === ticker);
+}
+
+/** La nota de una partida: «3/6», o «X/6» si no se acertó. */
+export const nota = (gano, intentos) => `${gano ? intentos : 'X'}/${MAX_INTENTOS}`;
+
+/** Lo que dice una casilla, para su `title` y su `aria-label`. */
+export const etiquetaCasilla = (k, r) => `${ETIQUETAS[k]}: ${TEXTOS[k][r]}`;
+
+export const mayuscula = (t) => t[0].toUpperCase() + t.slice(1);
+
+/** Una fila de emojis por intento. */
+export const cuadricula = (intentos, oculta) => intentos.map((i) => compara(i, oculta).map((r) => EMOJI[r]).join('')).join('\n');
+
+/*
+ * El reto viaja entero en el enlace, sin servidor: `?d=<nº>&r=<código>`. El
+ * código lleva si se acertó y la cuadrícula, una letra por casilla; no lleva
+ * las empresas dichas, así que abrirlo no destripa nada.
+ * Por ejemplo, `g-xcSb-vvvv`: ganada al segundo intento.
+ */
+const LETRA = { hit: 'v', near: 'c', upNear: 's', downNear: 'b', up: 'S', down: 'B', miss: 'x' };
+const DE_LETRA = Object.fromEntries(Object.entries(LETRA).map(([r, l]) => [l, r]));
+const CODIGO = /^[gp](-[vcsbSBx]{4}){1,6}$/;
+
+/** El código de reto de una partida terminada. */
+export const codigoReto = (intentos, oculta, gano) => [gano ? 'g' : 'p', ...intentos.map((i) => compara(i, oculta).map((r) => LETRA[r]).join(''))].join('-');
+
+/** Lo que cuenta un código de reto, o null si no es el de una partida que se haya podido jugar. */
+export function leeCodigoReto(codigo) {
+  if (typeof codigo !== 'string' || !CODIGO.test(codigo)) return null;
+  const [nota, ...filas] = codigo.split('-'), gano = nota === 'g';
+  /* Quien acierta dice la oculta, que sale toda en verde; quien no, ha gastado los seis intentos. */
+  if (gano ? filas.at(-1) !== 'vvvv' : filas.length !== MAX_INTENTOS) return null;
+  return { gano, intentos: filas.length, cuadricula: filas.map((f) => [...f].map((l) => EMOJI[DE_LETRA[l]]).join('')).join('\n') };
+}
+
+/** El enlace del reto: abre el día `no` y enseña cómo le fue a quien lo manda. */
+export const enlaceReto = ({ url, no, codigo }) => `${url}?d=${no}&r=${codigo}`;
+
+/**
+ * El texto que se comparte. `no` es la partida del reto y `url`, dónde se
+ * juega (sin `https://www.`, que en un mensaje sobra).
+ */
+export function textoCompartir({ no, intentos, oculta, gano, racha = 0, hoy = true, url }) {
+  const seguidos = racha > 1 && hoy ? `, ${racha} días seguidos` : '';
+  const enlace = enlaceReto({ url, no, codigo: codigoReto(intentos, oculta, gano) });
+  return `Cotizadle #${no}  ${nota(gano, intentos.length)}${seguidos}\n${cuadricula(intentos, oculta)}\n${enlace.replace(/^https?:\/\/(www\.)?/, '')}`;
+}
+
+/** Para buscar sin tildes ni signos: «Nestlé» = «nestle». */
+export const normaliza = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+
+/**
+ * Las pistas de la oculta, `[intento tras el que sale, texto, valor]`. Sector
+ * y país no: las casillas ya los dicen desde el primer intento; la bolsa
+ * tampoco, que en Europa repite el país. Sale solo la que tiene valor: una
+ * empresa sin empleados o sin sede no los enseña, y una sede que está en el
+ * nombre («Sede en: Santander» para el Banco Santander) daría la respuesta.
+ */
+export function pistas(o) {
+  const sede = typeof o.sede === 'string' && o.sede && !normaliza(o.nombre).includes(normaliza(o.sede)) ? o.sede : null;
+  return [[2, 'Salió a bolsa en', o.salida], [3, 'Empleados', Number.isInteger(o.empleados) && o.empleados > 0 ? plantilla(o.empleados) : null], [4, 'Sede en', sede], [5, 'Empieza por', o.nombre[0]]].filter(([, , v]) => v);
+}
+
+/** «unos 47.000», «unos 2,1 millones»: dos cifras bastan para una pista, y el dato no es exacto. */
+export function plantilla(n) {
+  const cifras = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1), r = Math.round(n / cifras) * cifras;
+  if (r === 1e6) return 'cerca de un millón';
+  if (r > 1e6) return `unos ${(r / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 1 })} millones`;
+  /* A mano: «es-ES» no separa los miles de un número de cuatro cifras (4400). */
+  return `unos ${String(r).replace(/\B(?=(\d{3})+$)/g, '.')}`;
+}
+
+/** Nombre y ticker normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
+const normalizadas = new WeakMap();
+export function claves(e) {
+  let k = normalizadas.get(e);
+  if (!k) normalizadas.set(e, (k = { nombre: normaliza(e.nombre), ticker: normaliza(e.ticker) }));
+  return k;
+}
+
+/** Las empresas que casan con lo escrito (nombre que lo contiene o ticker que empieza así), sin las ya dichas. */
+export function coincidencias(q, empresas, yaDichas = [], max = 8) {
+  const n = normaliza(q);
+  if (!n) return [];
+  return empresas.filter((e) => !yaDichas.includes(e) && (claves(e).nombre.includes(n) || claves(e).ticker.startsWith(n))).slice(0, max);
+}
+
+/**
+ * ¿Trae esta empresa todo lo que necesitan las casillas y el gráfico? Un
+ * campo que falte daría casillas falsas (`cap / undefined` es NaN) o un
+ * gráfico roto.
+ */
+export function empresaValida(e) {
+  return !!e && typeof e.ticker === 'string' && /^[A-Z0-9.]+$/.test(e.ticker) && typeof e.nombre === 'string' && e.nombre.length > 0
+    && Number.isInteger(e.salida) && typeof e.historia === 'string'
+    && SECTORES.includes(e.sector) && !!PAISES[e.pais]
+    && Number.isFinite(e.cap) && e.cap > 0 && Number.isFinite(e.div) && e.div >= 0
+    && Array.isArray(e.serie) && e.serie.length >= 2 && e.serie.every((v) => Number.isFinite(v) && v > 0);
+}

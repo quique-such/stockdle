@@ -1,0 +1,165 @@
+/**
+ * Lo que trae scripts/traer-datos.mjs (src/data/empresas.json) y el universo
+ * escrito a mano (datos/universo.json). Sin red: se lee el fichero generado,
+ * que es lo que se publica.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { EDITORIAL, PAISES, SECTORES, empresaDelDia, empresaValida, numeroDelDia } from '../src/lib/juego.mjs';
+import { amplia, separacion } from '../scripts/ampliar-calendario.mjs';
+import { DIVIDENDO_MAXIMO, PUNTOS, accionesDe, dividendoAnual, empresaDesde, reduce, serieDe } from '../src/lib/datos.mjs';
+
+const lee = (r) => JSON.parse(readFileSync(new URL(`../${r}`, import.meta.url), 'utf8'));
+const { empresas } = lee('src/data/empresas.json');
+const { empresas: universo } = lee('datos/universo.json');
+
+test('están todas las del universo, en su orden', () => {
+  assert.deepEqual(empresas.map((e) => e.ticker), universo.map((u) => u.ticker));
+  assert.equal(new Set(empresas.map((e) => e.ticker)).size, empresas.length, 'tickers únicos');
+  assert.equal(new Set(empresas.map((e) => e.nombre)).size, empresas.length, 'nombres únicos');
+});
+
+test('cada empresa trae lo que pintan las casillas y el resultado', () => {
+  for (const e of empresas) {
+    assert.ok(SECTORES.includes(e.sector), `${e.ticker}: sector ${e.sector}`);
+    assert.ok(PAISES[e.pais], `${e.ticker}: país ${e.pais}`);
+    assert.ok(e.cap > 0, `${e.ticker}: capitalización`);
+    assert.ok(e.div >= 0 && e.div <= DIVIDENDO_MAXIMO, `${e.ticker}: dividendo ${e.div}`);
+    assert.ok(Number.isInteger(e.salida) && e.salida > 1800 && e.salida <= 2026, `${e.ticker}: salida`);
+    assert.ok(e.historia.length > 40, `${e.ticker}: historia`);
+    assert.ok(Number.isInteger(e.empleados) && e.empleados > 0, `${e.ticker}: empleados (pista del intento 3)`);
+    assert.ok(typeof e.sede === 'string' && e.sede.length > 2, `${e.ticker}: sede (pista del intento 4)`);
+  }
+});
+
+test('cada gráfico tiene sus puntos, en base 1 y con cinco años de historia', () => {
+  for (const e of empresas) {
+    assert.equal(e.serie.length, PUNTOS, e.ticker);
+    assert.equal(e.serie[0], 1, e.ticker);
+    assert.ok(e.serie.every((v) => Number.isFinite(v) && v > 0), e.ticker);
+    const anos = (Date.parse(e.hasta) - Date.parse(e.desde)) / (365.25 * 864e5);
+    assert.ok(anos > 4.9 && anos < 5.1, `${e.ticker}: ${anos.toFixed(2)} años`);
+  }
+});
+
+const { dias: calendario } = lee('datos/calendario.json');
+
+test('el calendario fijo solo nombra empresas del universo', () => {
+  const tickers = new Set(empresas.map((e) => e.ticker));
+  assert.deepEqual(calendario.filter((t) => !tickers.has(t)), []);
+});
+
+test('el calendario fijo llega por lo menos a dentro de 60 días (si falla: npm run calendario)', () => {
+  assert.ok(calendario.length >= numeroDelDia() + 60, `acaba en el día ${calendario.length}`);
+});
+
+test('en el calendario fijo una empresa no vuelve a salir hasta pasados los días de separación', () => {
+  const sep = separacion(empresas.length), ultima = {};
+  calendario.forEach((t, i) => {
+    if (t in ultima) assert.ok(i - ultima[t] >= sep, `${t}: días ${ultima[t] + 1} y ${i + 1}`);
+    ultima[t] = i;
+  });
+});
+
+test('los días editoriales llevan su empresa también en el calendario fijo (y un día servido no se puede volver editorial)', () => {
+  for (const [no, t] of Object.entries(EDITORIAL)) if (no <= calendario.length) assert.equal(calendario[no - 1], t, `día ${no}`);
+});
+
+test('ampliar no toca los días congelados, y una empresa nueva o un día editorial nuevo entran en los demás', () => {
+  const tickers = empresas.map((e) => e.ticker);
+  const congelados = 10;
+  const otro = amplia(calendario, [...tickers, 'NUEVA'], calendario.length + 100, { editorial: { ...EDITORIAL, 100: 'NUEVA' }, congelados });
+  assert.deepEqual(otro.slice(0, congelados), calendario.slice(0, congelados));
+  assert.equal(otro[99], 'NUEVA');
+  assert.equal(otro.length, calendario.length + 100);
+  assert.throws(() => amplia(calendario, tickers.filter((t) => t !== calendario[0]), 30, { congelados }), /ya no están en el universo/);
+  assert.deepEqual(amplia(calendario, tickers, calendario.length, { congelados }), amplia(calendario, tickers, calendario.length, { congelados }), 'mismo resultado cada vez');
+});
+
+test('la empresa del día sale del calendario fijo', () => {
+  assert.equal(empresaDelDia(1, empresas).ticker, calendario[0]);
+});
+
+test('los tickers del calendario editorial existen', () => {
+  for (const t of Object.values(EDITORIAL)) assert.ok(empresas.some((e) => e.ticker === t), t);
+});
+
+/** Un `chart` de Yahoo: `n` cierres semanales que acaban en `hasta`, con sus dividendos. */
+const grafico = (n, hasta, { divisa = 'USD', dividendos = [] } = {}) => {
+  const fin = Date.parse(hasta) / 1000, timestamp = Array.from({ length: n }, (_, i) => fin - (n - 1 - i) * 7 * 86400);
+  return { chart: { result: [{
+    meta: { currency: divisa },
+    timestamp,
+    indicators: { quote: [{ close: timestamp.map((_, i) => (i === n - 1 ? 100 : 50 + i / 10)) }] },
+    events: { dividends: Object.fromEntries(dividendos.map(([fecha, amount]) => [fecha, { amount, date: Date.parse(fecha) / 1000 }])) },
+  }] } };
+};
+const series = (...filas) => ({ timeseries: { result: [{ meta: { type: ['quarterlyOrdinarySharesNumber'] }, quarterlyOrdinarySharesNumber: filas.map(([asOfDate, raw]) => ({ asOfDate, reportedValue: { raw } })) }] } });
+
+test('los cierres llegan con huecos y sin orden: se ordenan y se limpian', () => {
+  const g = { chart: { result: [{ timestamp: [300, 100, 200, 400], indicators: { quote: [{ close: [3, 1, null, 0] }] } }] } };
+  assert.deepEqual(serieDe(g), [{ t: 100000, precio: 1 }, { t: 300000, precio: 3 }]);
+  assert.throws(() => serieDe({}), /no trae cierres/);
+});
+
+test('el dividendo es lo repartido en los últimos 365 días', () => {
+  const ahora = new Date('2026-12-15T00:00:00Z');
+  const g = grafico(261, '2026-12-14', { dividendos: [['2025-11-01', 5], ['2026-02-01', 1], ['2026-08-01', 1.5]] });
+  assert.equal(dividendoAnual(g, ahora), 2.5, 'el de hace más de un año no cuenta');
+  assert.equal(dividendoAnual(grafico(261, '2026-12-14'), ahora), 0, 'las que no reparten');
+});
+
+test('las acciones en circulación son las del dato más reciente', () => {
+  assert.equal(accionesDe(series(['2026-07-31', 300], ['2026-01-31', 100], ['2026-04-30', 200])), 300);
+  assert.equal(accionesDe({ timeseries: { result: [] } }), null);
+  assert.equal(accionesDe(null), null);
+});
+
+test('reduce: n puntos, el primero y el último incluidos, en base 1', () => {
+  const s = Array.from({ length: 1000 }, (_, i) => ({ precio: 10 + i }));
+  const r = reduce(s, 5);
+  assert.equal(r.length, 5);
+  assert.equal(r[0], 1);
+  assert.equal(r[4], Math.round((1009 / 10) * 1e4) / 1e4);
+});
+
+test('una empresa: capitalización en euros, dividendo en % y lo escrito a mano tal cual', () => {
+  const u = { nombre: 'X', ticker: 'X', simbolo: 'X', sector: 'Tecnología', pais: 'US', salida: 2000, empleados: 10, sede: 'Austin', historia: 'h' };
+  const ahora = new Date('2026-12-15T00:00:00Z'), cambios = { EURUSD: 1.1, EURGBP: 0.8 };
+  const g = grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 2]] });
+  const ok = empresaDesde(u, g, series(['2026-07-31', 1.1e9]), cambios, ahora);
+  assert.equal(ok.cap, 100, '1.100 millones de acciones a 100 $ son 100.000 millones de euros');
+  assert.equal(ok.div, 2);
+  assert.deepEqual([ok.sector, ok.pais, ok.salida, ok.empleados, ok.sede, ok.historia], ['Tecnología', 'US', 2000, 10, 'Austin', 'h']);
+  assert.equal(ok.serie.length, PUNTOS);
+  assert.deepEqual([ok.desde, ok.hasta], ['2021-12-20', '2026-12-14']);
+  assert.equal(empresaDesde({ ...u, acciones: 2.2e9 }, g, null, cambios, ahora).cap, 200, 'las acciones a mano mandan');
+  const londres = empresaDesde(u, grafico(261, '2026-12-14', { divisa: 'GBp', dividendos: [['2026-06-01', 3]] }), series(['2026-07-31', 8e9]), cambios, ahora);
+  assert.equal(londres.cap, 10, 'Londres cotiza en peniques: 8.000 millones de acciones a 100 p son 10.000 millones de euros');
+  assert.equal(londres.div, 3, 'y el dividendo, también en peniques, no cambia');
+});
+
+test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo roto, sin acciones, sector, país o divisa desconocidos', () => {
+  const u = { nombre: 'X', ticker: 'X', simbolo: 'X', sector: 'Tecnología', pais: 'US', salida: 2000, historia: 'h' };
+  const ahora = new Date('2026-12-15T00:00:00Z'), cambios = { EURUSD: 1.1 }, s = series(['2026-07-31', 1e9]);
+  const g = grafico(261, '2026-12-14');
+  assert.equal(empresaDesde(u, g, s, cambios, ahora).div, 0, 'las que no reparten traen 0 (Amazon, Tesla)');
+  assert.throws(() => empresaDesde(u, grafico(261, '2026-10-01'), s, cambios, ahora), /parada/);
+  assert.throws(() => empresaDesde(u, grafico(120, '2026-12-14'), s, cambios, ahora), /semanas de cotización/);
+  assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 30]] }), s, cambios, ahora), /dividendo/);
+  assert.throws(() => empresaDesde(u, g, series(), cambios, ahora), /acciones/);
+  assert.throws(() => empresaDesde({ ...u, sector: 'Cripto' }, g, s, cambios, ahora), /sector desconocido/);
+  assert.throws(() => empresaDesde({ ...u, pais: 'JP' }, g, s, cambios, ahora), /país sin nombre/);
+  assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { divisa: 'JPY' }), s, cambios, ahora), /divisa/);
+  assert.throws(() => empresaDesde(u, g, s, {}, ahora), /sin el cambio/);
+});
+
+test('empresaValida: lo que se pinta en la página tiene forma conocida', () => {
+  assert.ok(empresas.every(empresaValida), 'todas las publicadas pasan');
+  const buena = empresas[0];
+  assert.equal(empresaValida({ ...buena, ticker: 'A"><img>' }), false);
+  assert.equal(empresaValida({ ...buena, salida: '2001"' }), false);
+  assert.equal(empresaValida({ ...buena, sector: 'Cripto' }), false);
+  assert.equal(empresaValida({ ...buena, serie: [1, null] }), false);
+});

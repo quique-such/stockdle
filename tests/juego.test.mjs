@@ -1,0 +1,141 @@
+/**
+ * Las reglas del juego (src/lib/juego.mjs), sin red.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  EMOJI, MAX_INTENTOS, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, leeCodigoReto, pistas, plantilla,
+  enlaceReto, fechaDe, numeroDe, numeroDelDia, segundosHastaMedianoche, textoCompartir,
+} from '../src/lib/juego.mjs';
+
+const e = (ticker, extra = {}) => ({ nombre: ticker, ticker, sector: 'Finanzas', pais: 'ES', cap: 100, div: 3, ...extra });
+
+test('compara: mismo todo es todo verde', () => {
+  assert.deepEqual(compara(e('A'), e('B')), ['hit', 'hit', 'hit', 'hit']);
+});
+
+test('compara: país del mismo continente es «cerca»; de otro, fallo', () => {
+  assert.equal(compara(e('A', { pais: 'FR' }), e('B'))[1], 'near');
+  assert.equal(compara(e('A', { pais: 'US' }), e('B'))[1], 'miss');
+});
+
+test('compara: las flechas dicen hacia dónde está la OCULTA', () => {
+  const oculta = e('O', { cap: 300, div: 1.5 });
+  assert.deepEqual(compara(e('A', { cap: 100, div: 3 }), oculta).slice(2), ['up', 'down']);
+  assert.deepEqual(compara(e('A', { cap: 1000, div: 0 }), oculta).slice(2), ['down', 'up']);
+});
+
+test('compara: tres niveles — casi igual («menos de» 10 % / 0,25 puntos), cerca con flecha («hasta» el doble / 1 punto) y lejos', () => {
+  const cap = (a, o) => compara(e('A', { cap: a }), e('O', { cap: o }))[2];
+  assert.equal(cap(100, 109), 'hit');
+  assert.equal(cap(100, 110), 'upNear');
+  assert.equal(cap(109, 100), 'hit');
+  assert.equal(cap(110, 100), 'downNear', 'el umbral es el mismo hacia los dos lados');
+  assert.equal(cap(100, 200), 'upNear', 'el doble aún es cerca');
+  assert.equal(cap(200, 100), 'downNear', 'y la mitad también');
+  assert.equal(cap(100, 201), 'up');
+  assert.equal(cap(201, 100), 'down');
+  assert.equal(cap(3, 3.3), 'upNear', 'justo un 10 % (3,3 / 3 da 1,0999999999999999)');
+  assert.equal(cap(27, 29.7), 'upNear');
+  assert.equal(cap(29.7, 27), 'downNear', 'la misma pareja, del mismo nivel en los dos sentidos');
+  assert.equal(cap(3, 3.2), 'hit');
+  const div = (a, o) => compara(e('A', { div: a }), e('O', { div: o }))[3];
+  assert.equal(div(3, 3.24), 'hit');
+  assert.equal(div(3, 3.25), 'upNear', '0,25 ya no es «menos de 0,25»');
+  assert.equal(div(1.99, 2.24), div(3, 3.25), 'sin que los decimales cambien el nivel (2,24 − 1,99 = 0,2500000000000002)');
+  assert.equal(div(3, 2), 'downNear', '1 punto aún es cerca');
+  assert.equal(div(0.31, 1.31), 'upNear');
+  assert.equal(div(3, 4.01), 'up');
+  assert.equal(div(3, 1.99), 'down');
+  assert.equal(EMOJI.upNear, EMOJI.near, 'cerca se comparte en amarillo, sin flecha');
+});
+
+test('el día cambia a medianoche de Madrid, también con el cambio de hora', () => {
+  assert.equal(numeroDelDia(new Date('2026-12-01T00:00:00+01:00')), 1);
+  assert.equal(numeroDelDia(new Date('2026-11-30T23:59:59+01:00')), 0);
+  // 28-mar-2027: Madrid pasa de UTC+1 a UTC+2.
+  assert.equal(numeroDelDia(new Date('2027-03-28T23:30:00+02:00')), 118);
+  assert.equal(numeroDelDia(new Date('2027-03-29T00:00:00+02:00')), 119);
+  // Desde Nueva York, a las 18:30 del 19 ya es el día 20 en Madrid.
+  assert.equal(numeroDelDia(new Date('2026-12-19T18:30:00-05:00')), 20);
+});
+
+test('fechaDe es la inversa de numeroDelDia', () => {
+  assert.equal(fechaDe(1).toISOString().slice(0, 10), '2026-12-01');
+  assert.equal(fechaDe(31).toISOString().slice(0, 10), '2026-12-31');
+  assert.equal(numeroDelDia(new Date('2027-03-28T12:00:00Z')), 118);
+  assert.equal(fechaDe(118).toISOString().slice(0, 10), '2027-03-28');
+});
+
+test('segundos hasta la medianoche de Madrid, en tiempo real también el día del cambio de hora', () => {
+  assert.equal(segundosHastaMedianoche(new Date('2026-10-19T23:59:00+02:00')), 60);
+  assert.equal(segundosHastaMedianoche(new Date('2026-10-19T00:00:00+02:00')), 86400);
+  // 25-oct-2026 tiene 25 horas: a la 01:30 (aún UTC+2) quedan 23,5 h, no 22,5.
+  assert.equal(segundosHastaMedianoche(new Date('2026-10-25T01:30:00+02:00')), 23.5 * 3600);
+  assert.equal(segundosHastaMedianoche(new Date('2026-10-25T00:00:00+02:00')), 25 * 3600);
+  // 29-mar-2026 tiene 23: a la 01:00 (UTC+1) quedan 22 h.
+  assert.equal(segundosHastaMedianoche(new Date('2026-03-29T01:00:00+01:00')), 22 * 3600);
+});
+
+test('empresa del día: la de su día en el calendario, que vuelve a empezar si se acaba', () => {
+  const lista = [e('A'), e('B'), e('C')];
+  const fijo = ['A', 'B', 'C'];
+  assert.equal(empresaDelDia(1, lista, fijo).ticker, 'A');
+  assert.equal(empresaDelDia(3, lista, fijo).ticker, 'C');
+  assert.equal(empresaDelDia(4, lista, fijo).ticker, 'A');
+});
+
+test('el nº de partida de una fecha de calendario', () => {
+  assert.equal(numeroDe(2026, 11, 1), 1);
+  assert.equal(numeroDe(2027, 0, 1), 32, '1 de enero');
+});
+
+test('el texto que se comparte lleva la cuadrícula y el enlace de reto con el día', () => {
+  const o = e('O'), i = [e('A', { pais: 'US' }), o];
+  const url = 'https://ejemplo.dev/cotizadle/';
+  const t = textoCompartir({ no: 19, intentos: i, oculta: o, gano: true, racha: 3, url });
+  assert.equal(t, `Cotizadle #19  2/${MAX_INTENTOS}, 3 días seguidos\n🟩❌🟩🟩\n🟩🟩🟩🟩\nejemplo.dev/cotizadle/?d=19&r=g-vxvv-vvvv`);
+  assert.match(textoCompartir({ no: 5, intentos: i, oculta: o, gano: false, racha: 3, hoy: false, url }), /^Cotizadle #5 {2}X\/6\n/, 'un día pasado no presume de racha');
+  assert.equal(cuadricula([o], o), '🟩🟩🟩🟩');
+  assert.equal(enlaceReto({ url, no: 19, codigo: 'g-vvvv' }), 'https://ejemplo.dev/cotizadle/?d=19&r=g-vvvv', 'el botón de enlace copia el enlace completo, sin la frase');
+});
+
+test('el reto viaja en el enlace: el código cuenta la cuadrícula y si se acertó, sin las empresas dichas', () => {
+  const o = e('O', { cap: 100, div: 3 });
+  const fallos = [e('A', { pais: 'US' }), e('B', { sector: 'Salud', pais: 'FR', cap: 30, div: 3.5 })];
+  const ganada = codigoReto([...fallos, o], o, true);
+  assert.equal(ganada, 'g-vxvv-xcSb-vvvv');
+  assert.deepEqual(leeCodigoReto(ganada), { gano: true, intentos: 3, cuadricula: `🟩❌🟩🟩\n❌🟨🔼🟨\n🟩🟩🟩🟩` });
+  assert.equal(leeCodigoReto(ganada).cuadricula, cuadricula([...fallos, o], o), 'la misma cuadrícula que ve quien comparte');
+  const seis = Array.from({ length: 6 }, (_, k) => e(`F${k}`, { pais: 'US' }));
+  assert.deepEqual(leeCodigoReto(codigoReto(seis, o, false)), { gano: false, intentos: 6, cuadricula: Array(6).fill('🟩❌🟩🟩').join('\n') });
+  /* Lo que no es una partida que se haya podido jugar no es un reto. */
+  for (const malo of [null, '', 'g', 'g-vvv', 'x-vvvv', 'g-vxvv', 'p-vxvv', 'g-vvvv-vvvv-vvvv-vvvv-vvvv-vvvv-vvvv', 'g-vvvv<b>', ['g-vvvv']]) assert.equal(leeCodigoReto(malo), null, String(malo));
+});
+
+test('pistas: año, empleados, sede e inicial; sin la que falta ni una sede que está en el nombre', () => {
+  const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, empleados: 47400, sede: 'Nueva York' });
+  assert.deepEqual(pistas(o).map(([a, , v]) => [a, v]), [[2, 1999], [3, 'unos 47.000'], [4, 'Nueva York'], [5, 'G']]);
+  assert.deepEqual(pistas({ ...o, empleados: undefined, sede: undefined }).map(([a]) => a), [2, 5], 'una empresa sin empleados ni sede');
+  assert.deepEqual(pistas({ ...o, empleados: '47400', sede: 123 }).map(([a]) => a), [2, 5], 'un dato con otra forma no rompe la página');
+  assert.deepEqual(pistas(e('SAN', { nombre: 'Banco Santander', salida: 1990, empleados: 185279, sede: 'Santander' })).map(([a]) => a), [2, 3, 5], '«Sede en: Santander» daría la respuesta');
+});
+
+test('los empleados, redondeados a dos cifras', () => {
+  assert.equal(plantilla(182), 'unos 180');
+  assert.equal(plantilla(4401), 'unos 4.400');
+  assert.equal(plantilla(47400), 'unos 47.000');
+  assert.equal(plantilla(156836), 'unos 160.000');
+  assert.equal(plantilla(2100000), 'unos 2,1 millones');
+  assert.equal(plantilla(1576000), 'unos 1,6 millones');
+  assert.equal(plantilla(999999), 'cerca de un millón');
+});
+
+test('el buscador ignora tildes y mayúsculas, busca por ticker y no repite lo ya dicho', () => {
+  const lista = [e('NESN', { nombre: 'Nestlé' }), e('ITX', { nombre: 'Inditex' }), e('TEF', { nombre: 'Telefónica' })];
+  assert.deepEqual(coincidencias('nestle', lista).map((x) => x.ticker), ['NESN']);
+  assert.deepEqual(coincidencias('TELEFON', lista).map((x) => x.ticker), ['TEF']);
+  assert.deepEqual(coincidencias('it', lista).map((x) => x.ticker), ['ITX']);
+  assert.deepEqual(coincidencias('it', lista, [lista[1]]), []);
+  assert.deepEqual(coincidencias('  ', lista), []);
+});

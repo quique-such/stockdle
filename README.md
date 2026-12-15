@@ -1,3 +1,61 @@
 # Cotizadle
 
-Un juego diario: adivina la empresa cotizada por su gráfico de cinco años.
+[![Tecnologías](https://skillicons.dev/icons?i=astro,js,html,css)](https://skillicons.dev)
+
+Un juego diario en la línea de Wordle: cada día hay una empresa cotizada oculta y solo ves su gráfico de cinco años, sin nombre ni precios. Tienes seis intentos para adivinarla.
+
+![Cotizadle con un reto recibido](docs/preview.jpg)
+
+## Cómo se juega
+
+- Escribes una empresa y el juego la compara con la oculta en cuatro casillas: sector, país, capitalización y dividendo.
+- Verde es acierto, amarillo es cerca y, en las cifras, una flecha dice si la oculta es más grande o reparte más.
+- A partir del segundo fallo salen pistas: año de salida a bolsa, empleados, ciudad de la sede e inicial.
+- Al acabar puedes retar a un amigo. El enlace lleva tu cuadrícula, sin las empresas que has dicho, y él juega la misma empresa.
+- La empresa cambia a las 00:00 de Madrid. Los días anteriores se pueden jugar desde el calendario, pero no cuentan para la racha.
+
+Hay 128 empresas: el IBEX 35 y las grandes de Estados Unidos y Europa.
+
+## Cómo funciona
+
+Es una página estática, sin servidor ni cuentas. Las partidas, la racha y las estadísticas se guardan en el navegador.
+
+- **Las reglas** están en `src/lib/juego.mjs`, sin DOM ni red, y tienen sus tests.
+- **La empresa de cada día** sale de `datos/calendario.json`, un calendario fijo en el que una empresa no repite hasta 120 días después. Es un fichero y no una fórmula para que añadir una empresa no cambie los días ya jugados.
+- **El reto** viaja entero en el enlace (`?d=15&r=g-xxSb-vvvv`): el día, si se acertó y una letra por casilla.
+- **Los datos** tienen dos partes:
+  - Lo que no cambia de un día para otro está escrito a mano en `datos/universo.json`: sector, país de la sede legal, año de salida a bolsa, empleados, sede y una frase de historia.
+  - Lo que sí cambia lo trae `npm run datos` de Yahoo Finance: el gráfico semanal de cinco años, la capitalización (acciones en circulación por precio, pasada a euros) y la rentabilidad por dividendo (lo repartido en los últimos 12 meses entre el precio).
+
+Yahoo no ofrece esos datos como una API oficial, así que pueden fallar o cambiar. El script va despacio y, si una empresa falla, se queda con los datos que ya tenía.
+
+## Cómo ejecutarlo
+
+```bash
+npm install
+npm test             # las reglas y los datos
+npm run dev          # http://localhost:4321/cotizadle
+npm run build        # el sitio estático, en dist/
+npm run datos        # vuelve a traer los datos de Yahoo Finance
+npm run calendario   # rehace los días aún no jugados del calendario
+```
+
+## Contenido
+
+| Fichero | Qué es |
+|---|---|
+| `src/lib/juego.mjs` | Las reglas: casillas, pistas, calendario, reto y texto para compartir |
+| `src/lib/datos.mjs` | La conversión de lo que da Yahoo Finance en una empresa del juego |
+| `src/scripts/cotizadle.mjs` | La página: partida, gráfico, resultado, estadísticas y calendario |
+| `src/pages/index.astro`, `src/styles/cotizadle.css` | El HTML y los estilos |
+| `datos/universo.json` | Las 128 empresas y sus datos escritos a mano |
+| `datos/calendario.json` | Qué empresa toca cada día |
+| `src/data/empresas.json` | Los datos que usa la página, generados por `npm run datos` |
+| `scripts/` | Traer los datos y ampliar el calendario |
+| `tests/` | Tests de las reglas y de los datos |
+
+## Pendiente
+
+- Las frases de historia, los años de salida a bolsa, los empleados y las sedes están sin revisar una a una.
+- El dividendo sale de los pagos que publica Yahoo, y a alguna empresa le falta alguno (a Heineken, el de abril de 2026).
+- La respuesta se puede ver en el código de la página, porque el calendario viaja con ella.
