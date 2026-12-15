@@ -99,17 +99,19 @@ test('los cierres llegan con huecos y sin orden: se ordenan y se limpian', () =>
 
 test('el dividendo es lo repartido en el año que acaba en el último pago', () => {
   const ahora = new Date('2026-12-15T00:00:00Z'), div = (...dividendos) => dividendoAnual(grafico(261, '2026-12-14', { dividendos }), ahora);
-  assert.deepEqual(div(['2025-05-14', 2], ['2026-05-06', 2.2]), { importe: 2.2, diferencia: 0 }, 'un pago anual que se adelanta unos días no cuenta dos veces');
+  assert.deepEqual(div(['2025-05-14', 2], ['2026-05-06', 2.2]), { importe: 2.2, diferencia: 0, atrasado: false }, 'un pago anual que se adelanta unos días no cuenta dos veces');
   assert.deepEqual(dividendoAnual(grafico(261, '2026-05-10', { dividendos: [['2025-05-14', 2], ['2026-05-06', 2.2]] }), new Date('2026-05-10T00:00:00Z')).importe, 2.2, 'ni justo después de pagarlo');
-  assert.deepEqual(div(['2024-12-02', 1], ['2025-03-03', 1], ['2025-06-02', 1], ['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1.5]), { importe: 4.5, diferencia: 0 }, 'cuatro trimestrales, no cinco');
-  assert.deepEqual(div(['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-05-04', 6], ['2026-06-01', 1], ['2026-09-01', 1]), { importe: 10, diferencia: 4 }, 'un extraordinario cuenta, y un año con más pagos que el anterior se avisa');
+  assert.deepEqual(div(['2024-12-02', 1], ['2025-03-03', 1], ['2025-06-02', 1], ['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1.5]), { importe: 4.5, diferencia: 0, atrasado: false }, 'cuatro trimestrales, no cinco');
+  assert.deepEqual(div(['2025-09-01', 1], ['2025-12-01', 1], ['2026-03-02', 1], ['2026-05-04', 6], ['2026-06-01', 1], ['2026-09-01', 1]), { importe: 10, diferencia: 4, atrasado: false }, 'un extraordinario cuenta, y un año con más pagos que el anterior se avisa');
   assert.deepEqual(div(), { importe: 0, diferencia: 0, caducado: false }, 'las que no reparten');
   assert.deepEqual(div(['2024-05-05', 3], ['2025-05-05', 3]), { importe: 0, diferencia: 0, caducado: true }, 'la que repartía hasta hace poco: un 0 %, pero se avisa');
   assert.deepEqual(div(['2023-06-01', 3]), { importe: 0, diferencia: 0, caducado: false }, 'la que dejó de repartir hace años');
-  assert.deepEqual(div(['2025-04-23', 1.17], ['2025-07-30', 0.74], ['2026-08-07', 0.76]), { importe: 0.76, diferencia: -1 }, 'un pago menos que el año anterior: puede que falte en los datos');
-  assert.deepEqual(div(['2024-06-18', 2], ['2025-06-20', 2], ['2026-05-11', 2.1]), { importe: 2.1, diferencia: 0 }, 'ni si se adelanta más de un mes');
-  assert.deepEqual(div(['2025-01-30', 1], ['2025-07-10', 2], ['2026-01-30', 1], ['2026-06-05', 2]), { importe: 3, diferencia: 0 }, 'lo mismo con un pago semestral');
-  assert.deepEqual(div(['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1]), { importe: 3, diferencia: 0 }, 'la que empieza a repartir no tiene año anterior con el que comparar');
+  assert.deepEqual(div(['2025-04-23', 1.17], ['2025-07-30', 0.74], ['2026-08-07', 0.76]), { importe: 0.76, diferencia: -1, atrasado: false }, 'un pago menos que el año anterior: puede que falte en los datos');
+  assert.deepEqual(div(['2024-06-18', 2], ['2025-06-20', 2], ['2026-05-11', 2.1]), { importe: 2.1, diferencia: 0, atrasado: false }, 'ni si se adelanta más de un mes');
+  assert.deepEqual(div(['2025-01-30', 1], ['2025-07-10', 2], ['2026-01-30', 1], ['2026-06-05', 2]), { importe: 3, diferencia: 0, atrasado: false }, 'lo mismo con un pago semestral');
+  assert.deepEqual(div(['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1]), { importe: 3, diferencia: 0, atrasado: false }, 'la que empieza a repartir no tiene año anterior con el que comparar');
+  assert.deepEqual(div(['2025-02-20', 1], ['2025-05-20', 1], ['2025-08-20', 1], ['2025-11-20', 1]), { importe: 4, diferencia: 0, atrasado: true }, 'pagaba cada trimestre y lleva más de un año sin hacerlo: se avisa');
+  assert.equal(div(['2025-12-01', 1], ['2026-03-02', 1], ['2026-06-01', 1], ['2026-09-01', 1]).atrasado, false, 'el trimestral que toca ya, aún en plazo');
 });
 
 test('las acciones en circulación son las del dato más reciente', () => {

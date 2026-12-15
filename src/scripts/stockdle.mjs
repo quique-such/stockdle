@@ -4,7 +4,7 @@
  * solo se pinta. No hay servidor: todo se guarda en este navegador.
  *
  * Lo que se guarda (localStorage, todo con `stockdle-`):
- *   results — por nº de partida: { g: [tickers], c: [filas], done, won }
+ *   results — por nº de partida: { g: [tickers], c: [filas], h: se empezó en su día, done, won }
  *   stats   — jugadas, ganadas, racha, mejor racha y reparto de intentos
  *   seen    — ya vio la ayuda
  */
@@ -60,9 +60,9 @@ function cargaPartida(no) {
   const oculta = empresaDelDia(no, empresas, CALENDARIO.dias), guardada = resultados()[no];
   /* El calendario nombra una empresa que ya no está en los datos: se dice, en vez de romper la página. */
   if (!oculta) return sinPartida(no);
-  /* `deHoy` se fija al cargar: una partida empezada a las 23:50 y acabada a las 00:05 sigue contando para la racha
-     (ver `cuentaParaRacha`), también si se vuelve a cargar por el camino (el calendario, otra pestaña). */
-  const deHoy = juego?.no === no ? juego.deHoy : no === numeroDelDia();
+  /* `deHoy` se fija al empezar y se guarda con la partida (`h`): una empezada a las 23:50 y acabada a las 00:05 sigue contando
+     para la racha (ver `cuentaParaRacha`), también si por el camino se vuelve a cargar (el calendario, otra pestaña, la página entera). */
+  const deHoy = guardada?.h ?? (juego?.no === no ? juego.deHoy : no === numeroDelDia());
   juego = { no, deHoy, oculta, intentos: [], filas: [], done: false, won: false };
   if (guardada) {
     /* Cada intento se guardó con su fila de casillas (`c`): aunque después cambien los datos, la partida se ve como se jugó.
@@ -94,7 +94,7 @@ function sinPartida(no) {
 
 function guarda() {
   const r = resultados();
-  r[juego.no] = { g: juego.intentos.map((e) => e.ticker), c: juego.filas, done: juego.done, won: juego.won };
+  r[juego.no] = { g: juego.intentos.map((e) => e.ticker), c: juego.filas, h: juego.deHoy, done: juego.done, won: juego.won };
   store.set('results', r);
 }
 
@@ -488,7 +488,15 @@ function pintaCalendario() {
 // ---------- Arranque ----------
 export function arranca() {
   $('guess-input').addEventListener('input', () => pintaSugerencias());
-  $('sugg').addEventListener('mouseover', (e) => { const b = e.target.closest('button'); if (b && !b.classList.contains('cz-active')) marcaSugerencia(b, true); });
+  /* Solo si el puntero se ha movido de verdad: cuando las flechas desplazan la lista bajo un puntero quieto, el navegador
+     también avisa, y la marca saltaría a la fila que queda debajo. */
+  let puntero = '';
+  $('sugg').addEventListener('mousemove', (e) => {
+    const donde = `${e.clientX},${e.clientY}`, b = e.target.closest('button');
+    if (donde === puntero) return;
+    puntero = donde;
+    if (b && !b.classList.contains('cz-active')) marcaSugerencia(b, true);
+  });
   $('sugg').addEventListener('click', (e) => {
     const empresa = porTicker(e.target.closest('button')?.dataset.t);
     if (empresa) prueba(empresa);
