@@ -8,19 +8,20 @@
  */
 import Shell from '../layouts/Shell.astro';
 import DATOS from '../data/empresas.json';
-import { MAX_INTENTOS, TEXTOS, compara, etiquetaCasilla, mayuscula } from '../lib/juego.mjs';
+import { MAX_INTENTOS, compara, etiquetaCasilla, lectura } from '../lib/juego.mjs';
 
 const titulo = 'Cotizadle, adivina la empresa por su gráfico';
 const descripcion = 'Cada día, una empresa cotizada oculta y su gráfico de cinco años. Tienes seis intentos para adivinarla. Juega y reta a tus amigos.';
 const total = DATOS.empresas.length;
 /* El ejemplo de la ayuda se calcula con los datos de verdad: si cambian, cambia con ellos. */
 const ejemplo = { dicha: DATOS.empresas.find((e) => e.ticker === 'ITX')!, oculta: DATOS.empresas.find((e) => e.ticker === 'TEF')! };
-const casillas = compara(ejemplo.dicha, ejemplo.oculta).map((r, k) => ({ r, titulo: etiquetaCasilla(k, r), texto: TEXTOS[k][r] }));
+const resultado = compara(ejemplo.dicha, ejemplo.oculta);
+const casillas = resultado.map((r, k) => ({ r, titulo: etiquetaCasilla(k, r) }));
 const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 ---
 
 <Shell title={titulo} description={descripcion}>
-  <div class="cz" data-cz>
+  <div class="cz">
     <canvas class="cz-confetti" id="cz-confetti" hidden aria-hidden="true"></canvas>
 
     <header class="cz-top">
@@ -82,7 +83,7 @@ const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</
         <div class="cz-example">
           <div class="cz-eyebrow">Ejemplo: has dicho {ejemplo.dicha.nombre} y la oculta era {ejemplo.oculta.nombre}</div>
           <div class="cz-row"><div class="cz-name">{ejemplo.dicha.nombre}</div>{casillas.map((c) => <div class={`cz-tile cz-${c.r}`} title={c.titulo} aria-label={c.titulo}></div>)}</div>
-          <div class="cz-reading">{casillas.map((c, k) => <>{k > 0 && ', '}<b>{k === 0 ? mayuscula(c.texto) : c.texto}</b></>)}</div>
+          <div class="cz-reading">{lectura(resultado).map((t, k) => <>{k > 0 && ', '}<b>{t}</b></>)}</div>
         </div>
         <details>
           <summary>Ver leyenda completa</summary>

@@ -4,22 +4,19 @@
  * solo se pinta. No hay servidor: todo se guarda en este navegador.
  *
  * Lo que se guarda (localStorage, todo con `cotizadle-`):
- *   results — por nº de partida: { g: [tickers], done, won }
+ *   results — por nº de partida: { g: [tickers], c: [filas], done, won }
  *   stats   — jugadas, ganadas, racha, mejor racha y reparto de intentos
  *   seen    — ya vio la ayuda
  */
 import {
-  EPOCH_UTC, MAX_INTENTOS, PAISES, TEXTOS,
-  claves, codigoReto, coincidencias, compara, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, leeCodigoReto, mayuscula, normaliza, nota, numeroDe, numeroDelDia, pistas,
-  segundosHastaMedianoche, textoCompartir,
+  EPOCH_UTC, MAX_INTENTOS, PAISES,
+  claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, pistas,
+  resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
+import DATOS from '../data/empresas.json';
 
-/** Las empresas del juego, una vez cargadas. */
-let empresas = [];
-
-/** Los datos (src/data/empresas.json, unos 150 KB) van en un fichero aparte del código y se bajan una sola vez. */
-let datos = null;
-const traeDatos = () => (datos ??= import('../data/empresas.json').then(({ default: d }) => d.empresas, (e) => { datos = null; throw e; })); // un corte de red no se queda guardado: la próxima carga lo reintenta
+/** Las empresas del juego: van dentro del código de la página. */
+const empresas = DATOS.empresas;
 
 /** Dónde se juega: la dirección que llevan los retos. Vale para cualquier dominio en el que se publique. */
 const URL_JUEGO = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/`, location.origin).href;
@@ -35,70 +32,42 @@ const fmtCap = (v) => (v >= 1000 ? `${(v / 1000).toLocaleString('es-ES', { maxim
 const fmtFecha = (d) => d.toLocaleDateString('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 const pais = (e) => PAISES[e.pais];
 const banderaYPais = (e) => `${pais(e)[1]} ${pais(e)[0]}`;
+const GUARDADO = 'cotizadle-';
 const store = {
-  get(k, d) { try { const v = localStorage.getItem(`cotizadle-${k}`); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(`cotizadle-${k}`, JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } },
-  del(k) { try { localStorage.removeItem(`cotizadle-${k}`); } catch { /* idem */ } },
+  get(k, d) { try { const v = localStorage.getItem(GUARDADO + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(GUARDADO + k, JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } },
 };
 const resultados = () => store.get('results', {});
 const porTicker = (t) => empresas.find((e) => e.ticker === t);
+
 // ---------- Estado ----------
 let juego = null;
-/** El reto por el que se llegó: { no, codigo, info } (info: cómo le fue a quien retó). */
+/** El reto por el que se llegó: { no, codigo, info, cerrado } (info: cómo le fue a quien retó). */
 let reto = null;
 
-/** «Jugar la empresa de hoy», para un día pasado o uno que no se pudo cargar. */
+/** «Jugar la empresa de hoy», para un día pasado. */
 const BOTON_HOY = '<button class="cz-link" id="cz-btn-today" type="button">Jugar la empresa de hoy</button>';
 function enlazaBotonHoy() {
   const boton = $('btn-today');
   if (boton) boton.onclick = () => { cargaPartida(numeroDelDia()); scrollTo({ top: 0 }); };
 }
 
-/** Si la partida de hoy no pudo cargar (sin red), para reintentarla. */
-let reintentaHoy = false;
-
-/** Cada carga lleva su turno: si mientras llegan los datos se pide otra partida, gana la última. */
-let turno = 0;
-/** Mientras llegan los datos, la partida que hay en pantalla no admite intentos: se apuntarían en el día que se deja. */
-let cargando = false;
-async function cargaPartida(no) {
-  const mio = ++turno;
-  cargando = true;
-  /* La lista de sugerencias es de la partida anterior (sus intentos, sus empresas): se cierra, y mientras llega la nueva no se abre (`sugerencias`). */
+function cargaPartida(no) {
+  /* La lista de sugerencias y la cuenta atrás son de la partida anterior. */
   cierraSugerencias();
-  let lista;
-  try { lista = await traeDatos(); } catch { lista = null; }
-  if (mio !== turno) return;
-  cargando = false;
-  /* El aviso del reto es de su día: al pasar a otra partida (hoy, el calendario) se quita. */
-  if (reto?.no !== no) $('challenge').hidden = true;
-  /* La cuenta atrás es de la partida anterior: `pintaFinal` la vuelve a poner si esta está terminada. */
   clearInterval(cuentaAtras);
-  /* Sin datos (sin red): se dice, en vez de dejar la página en blanco o con la partida anterior.
-     Se quita también lo de la partida anterior (su gráfico y el aviso del reto) y, si no es hoy, se ofrece la de hoy. */
-  const sinPartida = (aviso) => {
-    juego = null;
-    $('challenge').hidden = true;
-    ['play', 'board', 'chart-card'].forEach((id) => { $(id).hidden = true; });
-    $('date-badge').hidden = true;
-    $('date-label').textContent = '';
-    $('end').className = 'cz-card cz-end';
-    /* Si lo que no cargó es hoy, `vigilaElDia` lo reintenta: al volver a la pestaña, con red. */
-    reintentaHoy = no === numeroDelDia();
-    $('end').innerHTML = `<p class="cz-story">${aviso}</p>${reintentaHoy ? '' : `<div class="cz-next">${BOTON_HOY}</div>`}`;
-    $('end').hidden = false;
-    enlazaBotonHoy();
-  };
-  if (!lista) return sinPartida('No se han podido cargar los datos. Comprueba la conexión y recarga la página.');
-  /* Los datos no traen la empresa de ese día: se dice, en vez de romper el gráfico. */
-  const oculta = empresaDelDia(no, lista);
-  if (!oculta) return sinPartida('La empresa de este día ya no está en el juego. Prueba con la de hoy.');
-  empresas = lista;
-  const guardada = resultados()[no];
-  /* `deHoy` se fija al cargar: una partida empezada a las 23:50 y acabada a las 00:05 sigue contando para la racha (ver `cuenta`). */
-  juego = { no, deHoy: no === numeroDelDia(), oculta, intentos: [], done: false, won: false, restaurada: true };
+  const oculta = empresaDelDia(no, empresas), guardada = resultados()[no];
+  /* `deHoy` se fija al cargar: una partida empezada a las 23:50 y acabada a las 00:05 sigue contando para la racha (ver `cuentaParaRacha`). */
+  juego = { no, deHoy: no === numeroDelDia(), oculta, intentos: [], filas: [], done: false, won: false };
   if (guardada) {
-    juego.intentos = guardada.g.map(porTicker).filter(Boolean);
+    /* Cada intento se guardó con su fila de casillas (`c`): aunque después cambien los datos, la partida se ve como se jugó.
+       Una empresa que ya no está en el juego se queda sin su fila. */
+    guardada.g.forEach((t, i) => {
+      const e = porTicker(t);
+      if (!e) return;
+      juego.intentos.push(e);
+      juego.filas.push(resultadosDe(guardada.c?.[i]) ? guardada.c[i] : filaDe(e, oculta));
+    });
     juego.done = guardada.done;
     juego.won = guardada.won;
   }
@@ -109,7 +78,7 @@ async function cargaPartida(no) {
 
 function guarda() {
   const r = resultados();
-  r[juego.no] = { g: juego.intentos.map((e) => e.ticker), done: juego.done, won: juego.won };
+  r[juego.no] = { g: juego.intentos.map((e) => e.ticker), c: juego.filas, done: juego.done, won: juego.won };
   store.set('results', r);
 }
 
@@ -160,14 +129,13 @@ const cuentaParaRacha = () => juego.deHoy && juego.no >= numeroDelDia() - 1;
  * recién acabada después de las 00:00 (se deja ver el resultado).
  */
 function vigilaElDia() {
-  if (cargando) return; // la que llega gana; se mira otra vez en 30 s
   const hoy = numeroDelDia();
-  if (!juego) { if (reintentaHoy) cargaPartida(hoy); return; }
   if (!juego.deHoy || juego.no >= hoy) return;
   const aMedias = juego.intentos.length > 0 && !juego.done;
   const recienAcabada = juego.done && juego.acabadaEl >= hoy;
+  /* Solo la fecha: repintar todo borraría los avisos y el «Enlace copiado». */
   if (cuentaParaRacha() && (aMedias || recienAcabada)) pintaFecha();
-  else cargaPartida(hoy); // solo la fecha: repintar todo borraría los avisos y el «Copiado»
+  else cargaPartida(hoy);
 }
 
 function pintaFecha() {
@@ -177,45 +145,42 @@ function pintaFecha() {
 }
 
 // ---------- Pintar ----------
-function pinta() {
+/** `nuevo`: se acaba de hacer un intento, y su fila y su pista entran con animación. */
+function pinta(nuevo = false) {
   /* Una vez: las mismas pintan las pistas y anuncian la siguiente (una que no sale no se anuncia). */
-  const lista = pistas(juego.oculta);
+  const lista = pistas(juego.oculta), n = juego.intentos.length;
   pintaFecha();
-  pintaPistas(lista);
-  pintaTablero();
-  $('chart-card').hidden = false;
+  pintaReto();
+  $('hints').innerHTML = lista.filter(([a]) => n >= a && !juego.done)
+    .map(([a, l, v]) => `<span class="cz-hint ${nuevo && a === n ? 'cz-fresh' : ''}">${l}: <b>${esc(v)}</b></span>`).join('');
+  pintaTablero(nuevo);
   $('play').hidden = juego.done;
   $('end').hidden = !juego.done;
   if (juego.done) pintaFinal();
-  else { $('attempt').textContent = juego.intentos.length + 1; $('msg').textContent = ''; }
-  $('dots').innerHTML = Array.from({ length: MAX_INTENTOS }, (_, i) => `<i class="${i < juego.intentos.length ? (juego.won && i === juego.intentos.length - 1 ? 'cz-on' : 'cz-bad') : ''}"></i>`).join('');
-  const siguiente = lista.find(([a]) => juego.intentos.length < a)?.[0];
+  else { $('attempt').textContent = n + 1; $('msg').textContent = ''; }
+  $('dots').innerHTML = Array.from({ length: MAX_INTENTOS }, (_, i) => `<i class="${i < n ? (juego.won && i === n - 1 ? 'cz-on' : 'cz-bad') : ''}"></i>`).join('');
+  const siguiente = lista.find(([a]) => n < a)?.[0];
   $('next-hint').textContent = siguiente && !juego.done ? `Pista tras el intento ${siguiente}` : '';
-  juego.restaurada = true;
 }
 
-function pintaPistas(lista) {
-  const n = juego.intentos.length;
-  $('hints').innerHTML = lista.filter(([a]) => n >= a && !juego.done)
-    .map(([a, l, v]) => `<span class="cz-hint ${a === n && !juego.restaurada ? 'cz-fresh' : ''}">${l}: <b>${esc(v)}</b></span>`).join('');
-}
-
-function pintaTablero() {
-  const filas = $('rows');
+function pintaTablero(nuevo) {
+  const filas = $('rows'), n = juego.intentos.length;
   filas.innerHTML = '';
-  $('board').hidden = juego.intentos.length === 0;
+  $('board').hidden = n === 0;
   juego.intentos.forEach((e, i) => {
-    const res = compara(e, juego.oculta), animar = i === juego.intentos.length - 1 && !juego.restaurada;
-    const fila = document.createElement('div');
+    const animar = nuevo && i === n - 1, fila = document.createElement('div');
     fila.className = `cz-row${e === juego.oculta ? ' cz-target' : ''}`;
-    fila.innerHTML = `<div class="cz-name" title="${esc(e.nombre)}">${esc(e.nombre)}</div>${res.map((r, k) => `<div class="cz-tile cz-${r}${animar ? ' cz-flip' : ''}" style="animation-delay:${k * 90}ms" title="${etiquetaCasilla(k, r)}" aria-label="${etiquetaCasilla(k, r)}"></div>`).join('')}`;
+    fila.innerHTML = `<div class="cz-name" title="${esc(e.nombre)}">${esc(e.nombre)}</div>${resultadosDe(juego.filas[i]).map((r, k) => {
+      const dice = etiquetaCasilla(k, r);
+      return `<div class="cz-tile cz-${r}${animar ? ' cz-flip' : ''}" style="animation-delay:${k * 90}ms" title="${dice}" aria-label="${dice}"></div>`;
+    }).join('')}`;
     filas.appendChild(fila);
   });
-  const ultimo = juego.intentos[juego.intentos.length - 1];
-  $('reading').innerHTML = ultimo && ultimo !== juego.oculta ? compara(ultimo, juego.oculta).map((r, k) => `<b>${k ? TEXTOS[k][r] : mayuscula(TEXTOS[k][r])}</b>`).join(', ') : '';
+  const fallo = n > 0 && juego.intentos[n - 1] !== juego.oculta;
+  $('reading').innerHTML = fallo ? lectura(resultadosDe(juego.filas[n - 1])).map((t) => `<b>${t}</b>`).join(', ') : '';
 }
 
-const STATS_VACIAS = { played: 0, won: 0, streak: 0, max: 0, dist: [0, 0, 0, 0, 0, 0], last: 0 };
+const STATS_VACIAS = { played: 0, won: 0, streak: 0, max: 0, dist: Array(MAX_INTENTOS).fill(0), last: 0 };
 /* Una copia: `apuntaEstadisticas` modifica lo que recibe, y sin localStorage modificaría la constante. */
 const statsGuardadas = () => store.get('stats', null) ?? structuredClone(STATS_VACIAS);
 
@@ -226,7 +191,7 @@ function stats() {
 }
 
 function compartir() {
-  return textoCompartir({ no: juego.no, intentos: juego.intentos, oculta: juego.oculta, gano: juego.won, racha: stats().streak, hoy: cuentaParaRacha(), url: URL_JUEGO });
+  return textoCompartir({ no: juego.no, filas: juego.filas, gano: juego.won, racha: stats().streak, hoy: cuentaParaRacha(), url: URL_JUEGO });
 }
 
 /** Lo que se dice al acertar, según el intento. */
@@ -252,7 +217,7 @@ function pintaFinal() {
     <div class="cz-compartir">
       <span>Reta a tus amigos:</span>
       <button class="cz-redondo" id="cz-btn-link" type="button" aria-label="Copiar el enlace del reto" title="Copiar el enlace del reto">${ICONO_ENLACE}</button>
-      <a class="cz-redondo" href="https://api.whatsapp.com/send?text=${encodeURIComponent(compartir())}" target="_blank" rel="noopener" id="cz-btn-wa" aria-label="Enviar el resultado por WhatsApp" title="Enviar el resultado por WhatsApp">${ICONO_WHATSAPP}</a>
+      <a class="cz-redondo" href="https://api.whatsapp.com/send?text=${encodeURIComponent(compartir())}" target="_blank" rel="noopener" aria-label="Enviar el resultado por WhatsApp" title="Enviar el resultado por WhatsApp">${ICONO_WHATSAPP}</a>
       <span class="cz-copiado" id="cz-copiado" role="status"></span>
     </div>
     <label class="cz-manual" id="cz-manual" hidden>Copia este enlace y envíalo:<input type="text" readonly></label>
@@ -261,7 +226,7 @@ function pintaFinal() {
      api.whatsapp.com y no por wa.me: al redirigir, wa.me cambia cada emoji
      por «�» (comprobado el 22-10-2026). */
   $('btn-link').onclick = async () => {
-    const url = enlaceReto({ url: URL_JUEGO, no: juego.no, codigo: codigoReto(juego.intentos, o, juego.won) });
+    const url = enlaceReto({ url: URL_JUEGO, no: juego.no, codigo: codigoReto(juego.filas, juego.won) });
     try {
       await navigator.clipboard.writeText(url);
       /* El texto se escribe al copiar (y no solo se enseña): así lo lee el lector de pantalla, también al copiar dos veces seguidas. */
@@ -292,12 +257,15 @@ function pintaFinal() {
 }
 
 // ---------- Reto ----------
-function muestraReto() {
-  const caja = $('challenge'), { info } = reto;
-  caja.hidden = false;
+/** El aviso del reto, solo sobre la partida de su día y hasta que se cierra. */
+function pintaReto() {
+  const caja = $('challenge');
+  caja.hidden = !reto || reto.no !== juego.no || reto.cerrado;
+  if (caja.hidden) return;
+  const { info } = reto;
   const titulo = info.gano ? `Quien te reta lo sacó en ${info.intentos} intento${info.intentos > 1 ? 's' : ''}. ¿Y tú?` : 'Quien te reta no lo sacó. ¿Lo sacas tú?';
-  caja.innerHTML = `<div class="cz-grid">${esc(info.cuadricula)}</div><div><b>${titulo}</b><p>Adivina la misma empresa por su gráfico. Seis intentos.</p></div><button type="button" aria-label="Cerrar" id="cz-challenge-close">×</button>`;
-  $('challenge-close').onclick = () => { caja.hidden = true; };
+  caja.innerHTML = `<div class="cz-grid">${esc(info.cuadricula)}</div><div><b>${titulo}</b><p>Adivina la misma empresa por su gráfico. Tienes ${MAX_INTENTOS} intentos.</p></div><button type="button" aria-label="Cerrar" id="cz-challenge-close">×</button>`;
+  $('challenge-close').onclick = () => { reto.cerrado = true; caja.hidden = true; };
 }
 
 /** `?d=<nº>&r=<código>`: se juega la partida de ese día y se dice cómo le fue a quien retó (el código lo cuenta todo, ver juego.mjs). */
@@ -305,6 +273,9 @@ function leeReto() {
   const q = new URLSearchParams(location.search), no = Number(q.get('d')), codigo = q.get('r'), info = leeCodigoReto(codigo);
   /* Un día que no existe (o futuro, de un reloj adelantado) no es un reto. */
   if (!info || !Number.isInteger(no) || no < 1 || no > numeroDelDia()) return null;
+  /* Tu propio enlace (o uno con tu misma cuadrícula, que da igual) tampoco: no hay nada que enseñarte. */
+  const mia = resultados()[no];
+  if (mia?.done && Array.isArray(mia.c) && codigoReto(mia.c, mia.won) === codigo) return null;
   return { no, codigo, info };
 }
 
@@ -339,7 +310,7 @@ function confeti() {
 }
 
 // ---------- Intentos ----------
-const sugerencias = () => (juego && !cargando ? coincidencias($('guess-input').value, empresas, juego.intentos) : []);
+const sugerencias = () => coincidencias($('guess-input').value, empresas, juego.intentos);
 const yaProbada = (e) => `Ya has probado ${e.nombre}.`;
 
 /** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. */
@@ -429,19 +400,18 @@ function laEscrita() {
 }
 
 function prueba(empresa) {
-  if (!juego || cargando) return; // aún llegando los datos
   const caja = $('sugg'), marcada = !caja.classList.contains('cz-raton') && caja.querySelector('.cz-active');
   if (!empresa && marcada) empresa = porTicker(marcada.dataset.t);
   if (!empresa) { const r = laEscrita(); if (!r.empresa) return sacude(r.aviso); empresa = r.empresa; }
   if (juego.done || juego.intentos.includes(empresa)) return;
   juego.intentos.push(empresa);
-  juego.restaurada = false;
+  juego.filas.push(filaDe(empresa, juego.oculta));
   if (empresa === juego.oculta) { juego.done = true; juego.won = true; } else if (juego.intentos.length >= MAX_INTENTOS) juego.done = true;
   if (juego.done) juego.acabadaEl = numeroDelDia();
   if (juego.done && cuentaParaRacha()) apuntaEstadisticas();
   guarda();
   $('guess-input').value = ''; cierraSugerencias();
-  pinta();
+  pinta(true);
   if (juego.won) setTimeout(confeti, 4 * 90 + 300);
   if (!juego.done) $('guess-input').focus();
 }
@@ -475,8 +445,7 @@ function abreEstadisticas() {
 // ---------- Calendario ----------
 let mes = null;
 function abreCalendario() {
-  /* También sin partida (la de hoy no cargó): es la salida a los demás días. */
-  const d = fechaDe(juego?.no ?? numeroDelDia());
+  const d = fechaDe(juego.no);
   mes = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
   pintaCalendario();
   $('calbox').hidden = false;
@@ -489,7 +458,7 @@ function pintaCalendario() {
   let html = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="cz-dow">${d}</div>`).join('') + '<div class="cz-blank"></div>'.repeat(hueco);
   for (let d = 1; d <= dias; d++) {
     const no = numeroDe(y, m, d), jugable = no >= 1 && no <= hoy, res = r[no];
-    const cls = [no === hoy ? 'cz-today' : '', res?.done ? (res.won ? 'cz-won' : 'cz-lostday') : '', no === juego?.no ? 'cz-current' : ''].join(' ');
+    const cls = [no === hoy ? 'cz-today' : '', res?.done ? (res.won ? 'cz-won' : 'cz-lostday') : '', no === juego.no ? 'cz-current' : ''].join(' ');
     html += `<button type="button" class="${cls}" data-no="${no}" ${jugable ? '' : 'disabled'} aria-label="Día ${d}">${d}</button>`;
   }
   $('cal').innerHTML = html;
@@ -499,7 +468,7 @@ function pintaCalendario() {
 }
 
 // ---------- Arranque ----------
-export async function arranca() {
+export function arranca() {
   $('guess-input').addEventListener('input', () => pintaSugerencias());
   $('sugg').addEventListener('mouseover', (e) => { const b = e.target.closest('button'); if (b && !b.classList.contains('cz-active')) marcaSugerencia(b, true); });
   $('sugg').addEventListener('click', (e) => {
@@ -525,31 +494,21 @@ export async function arranca() {
   document.querySelectorAll('.cz-overlay').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o) o.hidden = true; }));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.cz-overlay').forEach((o) => { o.hidden = true; }); });
   let redibujo = 0;
-  addEventListener('resize', () => { cancelAnimationFrame(redibujo); redibujo = requestAnimationFrame(() => juego && dibujaGrafico(false)); });
-  /*
-   * Otra pestaña ha jugado esta partida: el navegador avisa con `storage` (solo
-   * a las demás pestañas), y esta la vuelve a cargar al día. Después del aviso
-   * de carga, que repinta y lo borraría.
-   */
+  addEventListener('resize', () => { cancelAnimationFrame(redibujo); redibujo = requestAnimationFrame(() => dibujaGrafico(false)); });
+  /* Otra pestaña ha jugado esta partida: el navegador avisa con `storage` (solo a las demás pestañas), y esta la vuelve a cargar al día. */
   addEventListener('storage', (e) => {
-    /* Con otra carga en marcha no se pisa: la que llega ya lee lo guardado. */
-    if (e.key !== 'cotizadle-results' || !juego || cargando) return;
+    if (e.key !== `${GUARDADO}results`) return;
     const deEsta = (v) => { try { return JSON.stringify(JSON.parse(v ?? '{}')[juego.no] ?? null); } catch { return null; } };
     if (deEsta(e.oldValue) === deEsta(e.newValue)) return;
-    cargaPartida(juego.no).then(() => sacude('Has seguido esta partida en otra pestaña: aquí la tienes al día.'));
+    cargaPartida(juego.no);
+    sacude('Has seguido esta partida en otra pestaña: aquí la tienes al día.');
   });
   setInterval(vigilaElDia, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) vigilaElDia(); });
 
-  const llega = leeReto();
-  await cargaPartida(llega?.no ?? numeroDelDia());
-  /* Tu propio enlace (o uno con tu misma cuadrícula, que da igual) no es un reto: no hay nada que enseñarte. */
-  const mio = llega && juego?.done && codigoReto(juego.intentos, juego.oculta, juego.won) === llega.codigo;
-  if (llega && !mio && juego?.no === llega.no) {
-    reto = llega;
-    muestraReto();
-    if (juego.done) pintaFinal(); // con el «Quien te retó» al lado de tu resultado
-  } else if (!store.get('seen', false)) {
+  reto = leeReto();
+  cargaPartida(reto?.no ?? numeroDelDia());
+  if (!reto && !store.get('seen', false)) {
     $('help').hidden = false;
     store.set('seen', true);
   }

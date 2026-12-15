@@ -22,12 +22,14 @@ Es una página estática, sin servidor ni cuentas. Las partidas, la racha y las 
 
 - **Las reglas** están en `src/lib/juego.mjs`, sin DOM ni red, y tienen sus tests.
 - **La empresa de cada día** sale de `datos/calendario.json`, un calendario fijo en el que una empresa no repite hasta 120 días después. Es un fichero y no una fórmula para que añadir una empresa no cambie los días ya jugados.
-- **El reto** viaja entero en el enlace (`?d=15&r=g-xxSb-vvvv`): el día, si se acertó y una letra por casilla.
+- **Cada intento se guarda con sus casillas**, una letra por casilla. Así una partida se sigue viendo como se jugó aunque después cambien los datos de las empresas.
+- **El reto** viaja entero en el enlace (`?d=15&r=g-xxSb-vvvv`): el día, si se acertó y las casillas de cada intento.
 - **Los datos** tienen dos partes:
   - Lo que no cambia de un día para otro está escrito a mano en `datos/universo.json`: sector, país de la sede legal, año de salida a bolsa, empleados, sede y una frase de historia.
-  - Lo que sí cambia lo trae `npm run datos` de Yahoo Finance: el gráfico semanal de cinco años, la capitalización (acciones en circulación por precio, pasada a euros) y la rentabilidad por dividendo (lo repartido en los últimos 12 meses entre el precio).
+  - Lo que sí cambia lo trae `npm run datos` de Yahoo Finance: el gráfico semanal de cinco años, la capitalización (acciones en circulación por precio, pasada a euros) y la rentabilidad por dividendo (lo repartido en el último año entre el precio).
+  - Si un dato de Yahoo no sirve, se pone a mano en `datos/universo.json`: `acciones` (las de Berkshire, que tiene dos clases) o `dividendo` (el importe anual por acción).
 
-Yahoo no ofrece esos datos como una API oficial, así que pueden fallar o cambiar. El script va despacio y, si una empresa falla, se queda con los datos que ya tenía.
+Yahoo no ofrece esos datos como una API oficial, así que pueden fallar o cambiar. El script va despacio y, si una empresa falla, se queda con los datos que ya tenía. `npm run datos:verificar` dice de cuándo es el gráfico más viejo.
 
 ## Cómo ejecutarlo
 
@@ -37,6 +39,7 @@ npm test             # las reglas y los datos
 npm run dev          # http://localhost:4321/cotizadle
 npm run build        # el sitio estático, en dist/
 npm run datos        # vuelve a traer los datos de Yahoo Finance
+npm run datos ITX    # solo los de una empresa
 npm run calendario   # rehace los días aún no jugados del calendario
 ```
 
@@ -56,6 +59,8 @@ npm run calendario   # rehace los días aún no jugados del calendario
 
 ## Pendiente
 
+- Los datos se actualizan a mano, con `npm run datos`: el «hoy» del gráfico es el día de la última actualización.
 - Las frases de historia, los años de salida a bolsa, los empleados y las sedes están sin revisar una a una.
-- El dividendo sale de los pagos que publica Yahoo, y a alguna empresa le falta alguno (a Heineken, el de abril de 2026).
+- A Heineken le falta en Yahoo el dividendo de abril de 2026 y su rentabilidad sale baja. El script avisa también de Ferrovial, Mapfre, Sacyr y Unicaja, que han hecho un pago menos que el año anterior: hay que comprobar si es real.
+- No hay forma de retirar una empresa que ya ha salido en el calendario.
 - La respuesta se puede ver en el código de la página, porque el calendario viaja con ella.

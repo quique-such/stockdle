@@ -10,14 +10,6 @@ export const MAX_INTENTOS = 6;
 /** La partida nº 1 es el 1 de diciembre de 2026, hora de Madrid. */
 export const EPOCH_UTC = Date.UTC(2026, 11, 1);
 
-/**
- * Días con empresa elegida a mano: nº de partida → ticker (por ejemplo, el día
- * que una empresa presenta resultados). Lo usa scripts/ampliar-calendario.mjs
- * para escribir esos días en datos/calendario.json, que es de donde sale la
- * empresa de cada día (un test comprueba que coinciden).
- */
-export const EDITORIAL = {};
-
 /** Código ISO del país → nombre, bandera y continente (para la casilla «cerca»). */
 export const PAISES = {
   ES: ['España', '🇪🇸', 'Europa'],
@@ -60,7 +52,7 @@ const DIV_IGUAL = 25, DIV_CERCA = 100; // centésimas de punto
 export const EMOJI = { hit: '🟩', near: '🟨', upNear: '🟨', downNear: '🟨', miss: '❌', up: '🔼', down: '🔽' };
 
 /** El nombre de cada casilla y lo que dice cada resultado, en el orden de `compara`. */
-export const ETIQUETAS = ['Sector', 'País', 'Capitalización', 'Dividendo'];
+const ETIQUETAS = ['Sector', 'País', 'Capitalización', 'Dividendo'];
 export const TEXTOS = [
   { hit: 'mismo sector', miss: 'otro sector' },
   { hit: 'mismo país', near: 'otro país del mismo continente', miss: 'otro continente' },
@@ -87,14 +79,14 @@ export function compara(intento, oculta) {
 /** La casilla de una cifra: igual, cerca (con su flecha) o lejos (la flecha). */
 const nivel = (igual, cerca, sube) => (igual ? 'hit' : `${sube ? 'up' : 'down'}${cerca ? 'Near' : ''}`);
 
-/** Las partes de una fecha en hora de Madrid. */
 /* Uno para todo el módulo: la cuenta atrás lo usa varias veces por segundo. */
 const RELOJ_MADRID = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Madrid', year: 'numeric', month: 'numeric', day: 'numeric',
   hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23',
 });
 
-export function madrid(fecha = new Date()) {
+/** Las partes de una fecha en hora de Madrid. */
+function madrid(fecha = new Date()) {
   const p = {};
   RELOJ_MADRID.formatToParts(fecha).forEach((x) => { if (x.type !== 'literal') p[x.type] = Number(x.value); });
   return p;
@@ -144,29 +136,46 @@ export const etiquetaCasilla = (k, r) => `${ETIQUETAS[k]}: ${TEXTOS[k][r]}`;
 
 export const mayuscula = (t) => t[0].toUpperCase() + t.slice(1);
 
-/** Una fila de emojis por intento. */
-export const cuadricula = (intentos, oculta) => intentos.map((i) => compara(i, oculta).map((r) => EMOJI[r]).join('')).join('\n');
+/** Lo que dicen las cuatro casillas de un intento, en una frase: la primera con mayúscula. */
+export const lectura = (res) => res.map((r, k) => (k ? TEXTOS[k][r] : mayuscula(TEXTOS[k][r])));
 
 /*
- * El reto viaja entero en el enlace, sin servidor: `?d=<nº>&r=<código>`. El
- * código lleva si se acertó y la cuadrícula, una letra por casilla; no lleva
- * las empresas dichas, así que abrirlo no destripa nada.
- * Por ejemplo, `g-xcSb-vvvv`: ganada al segundo intento.
+ * Una fila son las cuatro casillas de un intento, una letra por casilla
+ * («xcSb»). Es lo que se guarda con cada intento y lo que viaja en el reto:
+ * así una partida se sigue viendo como se jugó aunque después cambien los
+ * datos de las empresas.
  */
 const LETRA = { hit: 'v', near: 'c', upNear: 's', downNear: 'b', up: 'S', down: 'B', miss: 'x' };
 const DE_LETRA = Object.fromEntries(Object.entries(LETRA).map(([r, l]) => [l, r]));
-const CODIGO = /^[gp](-[vcsbSBx]{4}){1,6}$/;
+const FILA = /^[vcsbSBx]{4}$/;
+
+/** La fila de un intento contra la oculta. */
+export const filaDe = (intento, oculta) => compara(intento, oculta).map((r) => LETRA[r]).join('');
+
+/** Los cuatro resultados de una fila, o null si no lo es. */
+export const resultadosDe = (fila) => (typeof fila === 'string' && FILA.test(fila) ? [...fila].map((l) => DE_LETRA[l]) : null);
+
+/** Una fila de emojis por intento. */
+export const cuadricula = (filas) => filas.map((f) => resultadosDe(f).map((r) => EMOJI[r]).join('')).join('\n');
+
+/*
+ * El reto viaja entero en el enlace, sin servidor: `?d=<nº>&r=<código>`. El
+ * código lleva si se acertó y las filas; no lleva las empresas dichas, así
+ * que abrirlo no destripa nada. Por ejemplo, `g-xcSb-vvvv`: ganada al
+ * segundo intento.
+ */
+const CODIGO = new RegExp(`^[gp](-[vcsbSBx]{4}){1,${MAX_INTENTOS}}$`);
 
 /** El código de reto de una partida terminada. */
-export const codigoReto = (intentos, oculta, gano) => [gano ? 'g' : 'p', ...intentos.map((i) => compara(i, oculta).map((r) => LETRA[r]).join(''))].join('-');
+export const codigoReto = (filas, gano) => [gano ? 'g' : 'p', ...filas].join('-');
 
 /** Lo que cuenta un código de reto, o null si no es el de una partida que se haya podido jugar. */
 export function leeCodigoReto(codigo) {
   if (typeof codigo !== 'string' || !CODIGO.test(codigo)) return null;
   const [nota, ...filas] = codigo.split('-'), gano = nota === 'g';
-  /* Quien acierta dice la oculta, que sale toda en verde; quien no, ha gastado los seis intentos. */
+  /* Quien acierta dice la oculta, que sale toda en verde; quien no, ha gastado todos los intentos. */
   if (gano ? filas.at(-1) !== 'vvvv' : filas.length !== MAX_INTENTOS) return null;
-  return { gano, intentos: filas.length, cuadricula: filas.map((f) => [...f].map((l) => EMOJI[DE_LETRA[l]]).join('')).join('\n') };
+  return { gano, intentos: filas.length, cuadricula: cuadricula(filas) };
 }
 
 /** El enlace del reto: abre el día `no` y enseña cómo le fue a quien lo manda. */
@@ -176,10 +185,10 @@ export const enlaceReto = ({ url, no, codigo }) => `${url}?d=${no}&r=${codigo}`;
  * El texto que se comparte. `no` es la partida del reto y `url`, dónde se
  * juega (sin `https://www.`, que en un mensaje sobra).
  */
-export function textoCompartir({ no, intentos, oculta, gano, racha = 0, hoy = true, url }) {
+export function textoCompartir({ no, filas, gano, racha = 0, hoy = true, url }) {
   const seguidos = racha > 1 && hoy ? `, ${racha} días seguidos` : '';
-  const enlace = enlaceReto({ url, no, codigo: codigoReto(intentos, oculta, gano) });
-  return `Cotizadle #${no}  ${nota(gano, intentos.length)}${seguidos}\n${cuadricula(intentos, oculta)}\n${enlace.replace(/^https?:\/\/(www\.)?/, '')}`;
+  const enlace = enlaceReto({ url, no, codigo: codigoReto(filas, gano) });
+  return `Cotizadle #${no}  ${nota(gano, filas.length)}${seguidos}\n${cuadricula(filas)}\n${enlace.replace(/^https?:\/\/(www\.)?/, '')}`;
 }
 
 /** Para buscar sin tildes ni signos: «Nestlé» = «nestle». */

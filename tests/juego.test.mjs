@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EMOJI, MAX_INTENTOS, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, leeCodigoReto, pistas, plantilla,
-  enlaceReto, fechaDe, numeroDe, numeroDelDia, segundosHastaMedianoche, textoCompartir,
+  EMOJI, MAX_INTENTOS, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, filaDe, lectura, leeCodigoReto, pistas, plantilla,
+  enlaceReto, fechaDe, numeroDe, numeroDelDia, resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../src/lib/juego.mjs';
 
 const e = (ticker, extra = {}) => ({ nombre: ticker, ticker, sector: 'Finanzas', pais: 'ES', cap: 100, div: 3, ...extra });
@@ -90,25 +90,30 @@ test('el nº de partida de una fecha de calendario', () => {
   assert.equal(numeroDe(2027, 0, 1), 32, '1 de enero');
 });
 
+test('una fila guarda las cuatro casillas de un intento, una letra por casilla', () => {
+  const o = e('O', { cap: 100, div: 3 }), b = e('B', { sector: 'Salud', pais: 'FR', cap: 30, div: 3.5 });
+  assert.equal(filaDe(b, o), 'xcSb');
+  assert.deepEqual(resultadosDe('xcSb'), compara(b, o), 'y se lee de vuelta tal cual');
+  assert.equal(filaDe(o, o), 'vvvv');
+  for (const mala of [undefined, null, '', 'xcS', 'xcSbb', 'xcSz', ['xcSb']]) assert.equal(resultadosDe(mala), null, String(mala));
+  assert.deepEqual(lectura(compara(b, o)), ['Otro sector', 'otro país del mismo continente', 'la oculta es mucho más grande', 'la oculta reparte algo menos']);
+});
+
 test('el texto que se comparte lleva la cuadrícula y el enlace de reto con el día', () => {
-  const o = e('O'), i = [e('A', { pais: 'US' }), o];
+  const filas = ['vxvv', 'vvvv'];
   const url = 'https://ejemplo.dev/cotizadle/';
-  const t = textoCompartir({ no: 19, intentos: i, oculta: o, gano: true, racha: 3, url });
+  const t = textoCompartir({ no: 19, filas, gano: true, racha: 3, url });
   assert.equal(t, `Cotizadle #19  2/${MAX_INTENTOS}, 3 días seguidos\n🟩❌🟩🟩\n🟩🟩🟩🟩\nejemplo.dev/cotizadle/?d=19&r=g-vxvv-vvvv`);
-  assert.match(textoCompartir({ no: 5, intentos: i, oculta: o, gano: false, racha: 3, hoy: false, url }), /^Cotizadle #5 {2}X\/6\n/, 'un día pasado no presume de racha');
-  assert.equal(cuadricula([o], o), '🟩🟩🟩🟩');
+  assert.match(textoCompartir({ no: 5, filas, gano: false, racha: 3, hoy: false, url }), /^Cotizadle #5 {2}X\/6\n/, 'un día pasado no presume de racha');
+  assert.equal(cuadricula(['vvvv']), '🟩🟩🟩🟩');
   assert.equal(enlaceReto({ url, no: 19, codigo: 'g-vvvv' }), 'https://ejemplo.dev/cotizadle/?d=19&r=g-vvvv', 'el botón de enlace copia el enlace completo, sin la frase');
 });
 
 test('el reto viaja en el enlace: el código cuenta la cuadrícula y si se acertó, sin las empresas dichas', () => {
-  const o = e('O', { cap: 100, div: 3 });
-  const fallos = [e('A', { pais: 'US' }), e('B', { sector: 'Salud', pais: 'FR', cap: 30, div: 3.5 })];
-  const ganada = codigoReto([...fallos, o], o, true);
+  const ganada = codigoReto(['vxvv', 'xcSb', 'vvvv'], true);
   assert.equal(ganada, 'g-vxvv-xcSb-vvvv');
   assert.deepEqual(leeCodigoReto(ganada), { gano: true, intentos: 3, cuadricula: `🟩❌🟩🟩\n❌🟨🔼🟨\n🟩🟩🟩🟩` });
-  assert.equal(leeCodigoReto(ganada).cuadricula, cuadricula([...fallos, o], o), 'la misma cuadrícula que ve quien comparte');
-  const seis = Array.from({ length: 6 }, (_, k) => e(`F${k}`, { pais: 'US' }));
-  assert.deepEqual(leeCodigoReto(codigoReto(seis, o, false)), { gano: false, intentos: 6, cuadricula: Array(6).fill('🟩❌🟩🟩').join('\n') });
+  assert.deepEqual(leeCodigoReto(codigoReto(Array(MAX_INTENTOS).fill('vxvv'), false)), { gano: false, intentos: 6, cuadricula: Array(6).fill('🟩❌🟩🟩').join('\n') });
   /* Lo que no es una partida que se haya podido jugar no es un reto. */
   for (const malo of [null, '', 'g', 'g-vvv', 'x-vvvv', 'g-vxvv', 'p-vxvv', 'g-vvvv-vvvv-vvvv-vvvv-vvvv-vvvv-vvvv', 'g-vvvv<b>', ['g-vvvv']]) assert.equal(leeCodigoReto(malo), null, String(malo));
 });

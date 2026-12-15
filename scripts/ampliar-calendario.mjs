@@ -14,15 +14,13 @@
  * ══════════
  *   · Los días ya servidos, hasta mañana incluido, NO se tocan nunca
  *     (`congelado`). El resto se rehace en cada ejecución: así una empresa
- *     nueva o un día editorial nuevo entran sin descuadrar nada.
- *   · Los días de EDITORIAL (src/lib/juego.mjs) llevan su empresa también
- *     aquí, y cuentan para la regla siguiente.
- *   · Una empresa no vuelve a salir hasta pasados SEPARACION días.
+ *     nueva entra sin descuadrar nada.
+ *   · Una empresa no vuelve a salir hasta pasados `separacion` días.
  *   · Mismo resultado en cualquier máquina: el azar va con semilla por día.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { EDITORIAL, numeroDelDia } from '../src/lib/juego.mjs';
+import { numeroDelDia } from '../src/lib/juego.mjs';
 
 /** Días mínimos entre dos apariciones de la misma empresa: el universo menos un margen para poder elegir. */
 export const separacion = (n) => Math.max(1, n - 8);
@@ -45,19 +43,17 @@ function azar(semilla) {
 /**
  * Los `hasta` primeros días: los `congelados` primeros de `dias` tal cual, y
  * el resto elegidos día a día entre las empresas que no han salido en los
- * últimos `separacion` días ni tienen un día editorial en los próximos.
+ * últimos `separacion` días.
  */
-export function amplia(dias, tickers, hasta, { editorial = EDITORIAL, congelados = 0 } = {}) {
+export function amplia(dias, tickers, hasta, { congelados = 0 } = {}) {
   const fijos = dias.slice(0, congelados);
-  const fuera = [...new Set([...fijos, ...Object.values(editorial)])].filter((t) => !tickers.includes(t));
+  const fuera = [...new Set(fijos)].filter((t) => !tickers.includes(t));
   if (fuera.length) throw new Error(`el calendario nombra tickers que ya no están en el universo: ${fuera.join(', ')}`);
   const sep = separacion(tickers.length);
   const nuevos = [...fijos];
   for (let no = nuevos.length + 1; no <= hasta; no++) {
-    if (editorial[no]) { nuevos.push(editorial[no]); continue; }
     const recientes = new Set(nuevos.slice(-sep));
-    const reservadas = new Set(Object.entries(editorial).filter(([d]) => d > no && d <= no + sep).map(([, t]) => t));
-    let posibles = tickers.filter((t) => !recientes.has(t) && !reservadas.has(t));
+    let posibles = tickers.filter((t) => !recientes.has(t));
     if (!posibles.length) posibles = tickers.filter((t) => t !== nuevos.at(-1)); // no debería pasar
     nuevos.push(posibles[Math.floor(azar(no)() * posibles.length)]);
   }

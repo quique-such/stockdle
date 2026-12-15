@@ -37,17 +37,35 @@ export function serieDe(grafico) {
     .sort((a, b) => a.t - b.t);
 }
 
-/** `n` puntos repartidos a lo largo de la serie, el primero y el último incluidos, en base 1. */
+/** `n` puntos repartidos a lo largo de la serie, el primero y el último incluidos, en base 1 y con tres decimales (en 200 px de alto, el cuarto no se ve). */
 export function reduce(serie, n = PUNTOS) {
   const base = serie[0].precio;
-  return Array.from({ length: n }, (_, i) => Math.round((serie[Math.round((i * (serie.length - 1)) / (n - 1))].precio / base) * 1e4) / 1e4);
+  return Array.from({ length: n }, (_, i) => Math.round((serie[Math.round((i * (serie.length - 1)) / (n - 1))].precio / base) * 1e3) / 1e3);
 }
 
-/** Lo repartido en los últimos 365 días, en la unidad en la que cotiza. */
+const DIA = 864e5;
+
+/** Un año de dividendos son los pagos de los 335 días que acaban en el último pago: caben cuatro trimestrales y uno solo anual, aunque la fecha baile unas semanas de un año a otro. */
+const ANO_DE_PAGOS = 335;
+
+/** Si el último pago es más viejo que esto, la empresa ha dejado de repartir. */
+const DIVIDENDO_CADUCADO = 400;
+
+/** Los pagos del año que acaba en el pago `ultimo`. */
+const anoHasta = (pagos, ultimo) => (ultimo ? pagos.filter((p) => p.t <= ultimo.t && p.t > ultimo.t - ANO_DE_PAGOS * DIA) : []);
+
+/**
+ * Lo repartido en el último año, en la unidad en la que cotiza, y cuántos
+ * pagos `faltan` respecto al año anterior: a veces Yahoo no trae alguno, y
+ * entonces la rentabilidad sale más baja de lo que es.
+ */
 export function dividendoAnual(grafico, ahora = new Date()) {
-  const pagos = Object.values(grafico?.chart?.result?.[0]?.events?.dividends ?? {});
-  const desde = ahora.getTime() - 365 * 864e5;
-  return pagos.filter((p) => p.date * 1000 > desde && p.amount > 0).reduce((s, p) => s + p.amount, 0);
+  const pagos = Object.values(grafico?.chart?.result?.[0]?.events?.dividends ?? {})
+    .filter((p) => p.amount > 0).map((p) => ({ t: p.date * 1000, importe: p.amount })).sort((a, b) => a.t - b.t);
+  const ultimo = pagos.at(-1);
+  if (!ultimo || ahora - ultimo.t > DIVIDENDO_CADUCADO * DIA) return { importe: 0, faltan: 0 };
+  const este = anoHasta(pagos, ultimo), anterior = anoHasta(pagos, pagos.findLast((p) => p.t <= ultimo.t - ANO_DE_PAGOS * DIA));
+  return { importe: este.reduce((s, p) => s + p.importe, 0), faltan: Math.max(0, anterior.length - este.length) };
 }
 
 /** Las acciones en circulación más recientes de un `timeseries` de Yahoo, o null. */
@@ -67,16 +85,17 @@ export function cambioDe(grafico) {
 /**
  * La empresa del juego a partir de su entrada del universo (lo escrito a mano)
  * y lo que devuelve Yahoo. LANZA si falta algo o algo no se puede comparar:
- * una casilla calculada con un dato inventado da una pista falsa.
+ * una casilla calculada con un dato inventado da una pista falsa. Lo dudoso
+ * pero publicable se lo dice a `avisa`.
  */
-export function empresaDesde(u, grafico, series, cambios, ahora = new Date()) {
+export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), avisa = () => {}) {
   const fallo = (m) => { throw new Error(`${u.simbolo}: ${m}`); };
   if (!SECTORES.includes(u.sector)) fallo(`sector desconocido «${u.sector}» (añádelo a SECTORES en src/lib/juego.mjs)`);
   if (!PAISES[u.pais]) fallo(`país sin nombre «${u.pais}» (añádelo a PAISES en src/lib/juego.mjs)`);
   const serie = serieDe(grafico);
   if (serie.length < MINIMO_SEMANAS) fallo(`solo ${serie.length} semanas de cotización`);
   const ultimo = serie.at(-1);
-  if ((ahora - ultimo.t) / 864e5 > DIAS_SIN_COTIZAR) fallo(`el último cierre es del ${fecha(ultimo.t)}: la serie está parada`);
+  if ((ahora - ultimo.t) / DIA > DIAS_SIN_COTIZAR) fallo(`el último cierre es del ${fecha(ultimo.t)}: la serie está parada`);
 
   /* Londres cotiza en peniques (GBp): el dividendo también, así que su cociente no cambia; la capitalización sí. */
   const divisa = grafico.chart.result[0].meta.currency;
@@ -88,7 +107,9 @@ export function empresaDesde(u, grafico, series, cambios, ahora = new Date()) {
   if (!(acciones > 0)) fallo('sin acciones en circulación (ponlas a mano en «acciones»)');
   const capEur = (acciones * ultimo.precio) / (peniques ? 100 : 1) / (par ? cambios[par] : 1);
 
-  const div = (dividendoAnual(grafico, ahora) / ultimo.precio) * 100;
+  const { importe, faltan } = u.dividendo == null ? dividendoAnual(grafico, ahora) : { importe: u.dividendo, faltan: 0 };
+  if (faltan) avisa(`${u.simbolo}: ${faltan} pago${faltan > 1 ? 's' : ''} de dividendo menos que el año anterior; si a Yahoo le falta alguno, pon el importe anual a mano en «dividendo»`);
+  const div = (importe / ultimo.precio) * 100;
   if (div > DIVIDENDO_MAXIMO) fallo(`rentabilidad por dividendo de ${div.toFixed(1)} %: revisa el dato`);
 
   return {
