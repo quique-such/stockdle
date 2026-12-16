@@ -10,7 +10,7 @@
  */
 import {
   EPOCH_UTC, MAX_INTENTOS, PAISES,
-  apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, pistas,
+  apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, parecidas, pistas,
   resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
 import DATOS from '../data/empresas.json';
@@ -331,13 +331,14 @@ function confeti() {
 const sugerencias = () => (juego ? coincidencias($('guess-input').value, empresas, juego.intentos) : []);
 const yaProbada = (e) => `Ya has probado ${e.nombre}.`;
 
-/** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. */
-function pintaSugerencias(marca = -1) {
-  const m = sugerencias(), caja = $('sugg'), q = $('guess-input').value;
+/** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. El `titulo` va dentro porque la lista tapa el aviso. */
+function pintaSugerencias(marca = -1, m = sugerencias(), titulo = '') {
+  const caja = $('sugg'), q = $('guess-input').value;
   caja.hidden = m.length === 0;
   $('guess-input').setAttribute('aria-expanded', String(!caja.hidden));
   caja.classList.toggle('cz-up', $('guess-input').getBoundingClientRect().bottom > innerHeight * 0.72);
   caja.innerHTML = m.map((e, i) => `<button type="button" role="option" id="cz-opt-${i}" tabindex="-1" data-t="${esc(e.ticker)}"><span>${esc(e.nombre)}${apodo(q, e) ? ` <em>${esc(apodo(q, e))}</em>` : ''}</span><small>${esc(e.ticker)} ${pais(e)[1]} ${esc(e.sector)}</small></button>`).join('');
+  caja.dataset.titulo = titulo;
   caja.scrollTop = 0;
   marcaSugerencia(caja.querySelectorAll('button')[marca]);
 }
@@ -411,9 +412,17 @@ function laEscrita() {
   if (porNombre) return juego.intentos.includes(porNombre) ? { aviso: yaProbada(porNombre) } : { empresa: porNombre };
   const m = sugerencias();
   if (m.length === 1) return { empresa: m[0] };
-  if (m.length > 1) { pintaSugerencias(0); return { aviso: 'Hay varias: elige una de la lista.' }; }
+  const propone = (lista, aviso) => { pintaSugerencias(0, lista, aviso); return { aviso }; };
+  if (m.length > 1) return propone(m, 'Hay varias: elige una de la lista.');
   const dicha = coincidencias($('guess-input').value, juego.intentos, [], 1)[0];
   if (dicha) return { aviso: yaProbada(dicha) };
+  /* Una errata: se propone en la lista y se marca, pero no se manda sin que se confirme. */
+  const cerca = parecidas($('guess-input').value, empresas), nuevas = cerca.filter((c) => !juego.intentos.includes(c.empresa));
+  if (nuevas.length) {
+    const [{ empresa: { nombre }, apodo: marca }] = nuevas;
+    return propone(nuevas.map((c) => c.empresa), nuevas.length > 1 ? '¿Querías decir alguna de estas?' : `¿Querías decir ${marca ? `${marca} (${nombre})` : nombre}?`);
+  }
+  if (cerca.length) return { aviso: yaProbada(cerca[0].empresa) };
   return { aviso: 'No la encuentro entre las del juego. Prueba con otro nombre o con sus siglas en bolsa.' };
 }
 
@@ -504,7 +513,8 @@ export function arranca() {
   $('guess-input').addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { mueveActiva(1); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { mueveActiva(-1); e.preventDefault(); }
-    else if (e.key === 'Enter') { prueba(); e.preventDefault(); }
+    /* Sin repetición: con la tecla pulsada, el segundo Enter confirmaría la empresa que se acaba de proponer. */
+    else if (e.key === 'Enter') { if (!e.repeat) prueba(); e.preventDefault(); }
     else if (e.key === 'Escape') cierraSugerencias();
   });
   document.addEventListener('click', (e) => { if (!$('guess-box').contains(e.target)) cierraSugerencias(); });

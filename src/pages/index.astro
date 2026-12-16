@@ -58,7 +58,7 @@ const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</
       <div class="cz-guess" id="cz-guess-box">
         <input id="cz-guess-input" type="text" placeholder="Escribe una empresa… (p. ej. Inditex)" autocomplete="off" aria-label="Empresa" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-controls="cz-sugg" aria-expanded="false" />
         <button class="cz-btn" id="cz-btn-guess" type="button">Probar</button>
-        <div class="cz-sugg" id="cz-sugg" role="listbox" aria-label="Empresas que casan" hidden></div>
+        <div class="cz-sugg" id="cz-sugg" data-titulo="" role="listbox" aria-label="Empresas que casan" hidden></div>
       </div>
       <span class="cz-universe">{total} empresas: el IBEX 35 y las grandes de EE. UU. y Europa.</span>
       <div class="cz-msg" id="cz-msg" aria-live="polite"></div>

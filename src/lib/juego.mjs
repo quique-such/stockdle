@@ -261,6 +261,39 @@ export function coincidencias(q, empresas, yaDichas = [], max = 8) {
   return casan.slice(0, Math.max(max, empiezan)).map(([, e]) => e);
 }
 
+/** Cuántas letras hay que cambiar, quitar, poner o intercambiar con la de al lado para pasar de `a` a `b`. */
+function distancia(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/**
+ * Las empresas a las que más se parece lo escrito, para una errata: «nvidea»,
+ * «iberdola». Se compara con el nombre entero, sus palabras largas («Santander»)
+ * y sus apodos. Se admite una letra mal, o dos desde las ocho; con menos de
+ * cuatro casi todo se parece a algo. Cada una viene con su `apodo` si es a eso
+ * a lo que se parece («gogle»: Google, de Alphabet).
+ */
+export function parecidas(q, empresas) {
+  const n = normaliza(q), tope = Math.min(2, Math.floor(n.length / 4));
+  if (!tope) return [];
+  const cerca = empresas.map((empresa) => {
+    const nombres = [empresa.nombre, ...empresa.nombre.split(/[\s-]+/).filter((p) => p.length > 4)].map((t) => ({ t }));
+    const apodos = (empresa.alias ?? []).map((t) => ({ t, apodo: t }));
+    const mejor = [...nombres, ...apodos].map((x) => ({ ...x, d: distancia(n, normaliza(x.t)) })).reduce((a, b) => (b.d < a.d ? b : a));
+    return { empresa, apodo: mejor.apodo ?? null, d: mejor.d };
+  });
+  const menor = Math.min(...cerca.map((c) => c.d));
+  return menor > tope ? [] : cerca.filter((c) => c.d === menor).map(({ empresa, apodo }) => ({ empresa, apodo }));
+}
+
 /**
  * ¿Trae esta empresa todo lo que necesitan las casillas y el gráfico? Un
  * campo que falte daría casillas falsas (`cap / undefined` es NaN) o un
