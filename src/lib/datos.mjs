@@ -7,7 +7,7 @@
  *   · las acciones en circulación (`timeseries`), para la capitalización
  * y, una vez por ejecución, los cambios del euro.
  *
- * Lo que no cambia de un día para otro (sector, país, sede…) va escrito a
+ * Lo que no cambia de un día para otro (sector, país…) va escrito a
  * mano en datos/universo.json.
  */
 import { cifrasValidas } from './juego.mjs';

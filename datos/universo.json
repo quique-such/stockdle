@@ -1,7 +1,7 @@
 {
  "_leeme": [
   "El universo del juego, escrito a mano: qué empresas entran y lo que no cambia de un día para otro ni de un idioma a otro (sector, país de la sede legal, año de salida a bolsa). Los textos de cada una están en datos/es.json y datos/en.json.",
-  "«simbolo» es el de Yahoo Finance. scripts/traer-datos.mjs le añade lo que sí cambia (gráfico de cinco años, capitalización y dividendo) y escribe src/data/cifras.json; la página junta los dos.",
+  "«simbolo» es el de Yahoo Finance. scripts/traer-datos.mjs le añade lo que sí cambia (gráfico de cinco años, capitalización y dividendo) y escribe src/data/cifras.json; la página lo junta todo.",
   "«alias» (opcional): marcas u otros nombres por los que la gente busca la empresa (Zara para Inditex).",
   "«acciones» (opcional): el número de acciones en circulación, a mano, para las empresas en las que el dato de Yahoo no sirve (varias clases de acciones).",
   "El orden no importa: qué empresa toca cada día está en datos/calendario.json (npm run calendario)."

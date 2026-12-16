@@ -13,13 +13,14 @@ import {
   apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, parecidas, pistas,
   resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
+import { rutaDe } from '../lib/rutas.mjs';
 import CALENDARIO from '../../datos/calendario.json';
 
 /** Los textos y las empresas, en el idioma de la página: los pone `arranca`. */
 let t, empresas;
 
 /** Dónde se juega en este idioma: la dirección que llevan los retos. Vale para cualquier dominio en el que se publique. */
-const urlJuego = () => new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${t.ruta}`, location.origin).href;
+const urlJuego = () => new URL(rutaDe(t), location.origin).href;
 
 // ---------- Utilidades ----------
 const $ = (id) => document.getElementById(`cz-${id}`);

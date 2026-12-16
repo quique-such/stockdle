@@ -13,16 +13,17 @@ import { ANOS, DIVIDENDO_MAXIMO, PUNTOS, anosEntre, accionesDe, cifrasDe, divide
 const lee = (r) => JSON.parse(readFileSync(new URL(`../${r}`, import.meta.url), 'utf8'));
 const UNIVERSO = lee('datos/universo.json'), CIFRAS = lee('src/data/cifras.json');
 const TEXTOS = { es: lee('datos/es.json'), en: lee('datos/en.json') };
-const empresas = juntaEmpresas(UNIVERSO, CIFRAS, TEXTOS.es), enIngles = juntaEmpresas(UNIVERSO, CIFRAS, TEXTOS.en);
+const empresas = juntaEmpresas(UNIVERSO, CIFRAS, TEXTOS.es), todas = [...empresas, ...juntaEmpresas(UNIVERSO, CIFRAS, TEXTOS.en)];
+const simbolos = UNIVERSO.empresas.map((u) => u.simbolo);
 
 test('cada empresa del universo tiene sus cifras, y no sobra ninguna (si falla: npm run datos)', () => {
-  assert.deepEqual(Object.keys(CIFRAS.empresas).sort(), UNIVERSO.empresas.map((u) => u.simbolo).sort());
+  assert.deepEqual(Object.keys(CIFRAS.empresas).sort(), [...simbolos].sort());
   assert.equal(new Set(empresas.map((e) => e.ticker)).size, empresas.length, 'tickers únicos');
   assert.equal(new Set(empresas.map((e) => e.nombre)).size, empresas.length, 'nombres únicos');
 });
 
 test('cada empresa trae lo que pintan las casillas y el resultado', () => {
-  for (const e of [...empresas, ...enIngles]) {
+  for (const e of todas) {
     assert.ok(SECTORES.includes(e.sector), `${e.ticker}: sector ${e.sector}`);
     assert.ok(PAISES[e.pais], `${e.ticker}: país ${e.pais}`);
     assert.ok(e.cap > 0, `${e.ticker}: capitalización`);
@@ -34,7 +35,7 @@ test('cada empresa trae lo que pintan las casillas y el resultado', () => {
 });
 
 test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', () => {
-  for (const e of [...empresas, ...enIngles]) {
+  for (const e of todas) {
     assert.ok(typeof e.hace === 'string' && e.hace.length > 5 && e.hace.length <= 60, `${e.ticker}: «${e.hace}»`);
     const k = claves(e), hace = normaliza(e.hace);
     /* «banco» lo dice cualquiera. */
@@ -44,13 +45,13 @@ test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', ()
 });
 
 test('cada empresa tiene sus textos en los dos idiomas, y no sobra ninguno', () => {
-  const simbolos = UNIVERSO.empresas.map((u) => u.simbolo);
-  for (const [idioma, { empresas: textos }] of Object.entries(TEXTOS)) {
-    assert.deepEqual(Object.keys(textos), simbolos, idioma);
-    for (const [simbolo, x] of Object.entries(textos)) assert.deepEqual(Object.keys(x), ['sede', 'hace', 'historia'], `${idioma}: ${simbolo}`);
-  }
-  for (const campo of ['hace', 'historia']) {
-    assert.deepEqual(simbolos.filter((s) => TEXTOS.es.empresas[s][campo] === TEXTOS.en.empresas[s][campo]), [], `${campo} sin traducir`);
+  for (const [idioma, { empresas: textos }] of Object.entries(TEXTOS)) assert.deepEqual(Object.keys(textos).sort(), [...simbolos].sort(), idioma);
+  const es = TEXTOS.es.empresas, en = TEXTOS.en.empresas, ciudades = {};
+  for (const s of simbolos) {
+    assert.notEqual(es[s].hace, en[s].hace, `${s}: a qué se dedica, sin traducir`);
+    assert.notEqual(es[s].historia, en[s].historia, `${s}: historia sin traducir`);
+    /* Muchas ciudades se escriben igual: lo que no puede ser es que «Londres» sea «London» en una empresa y «Londres» en otra. */
+    assert.equal(en[s].sede, ciudades[es[s].sede] ??= en[s].sede, `${s}: sede`);
   }
 });
 
@@ -197,7 +198,7 @@ test('una empresa junta lo escrito a mano con las cifras y los textos de su sím
 });
 
 test('empresaValida: lo que se pinta en la página tiene forma conocida', () => {
-  assert.ok([...empresas, ...enIngles].every(empresaValida), 'todas las publicadas pasan');
+  assert.ok(todas.every(empresaValida), 'todas las publicadas pasan');
   const buena = empresas[0];
   assert.equal(empresaValida({ ...buena, ticker: 'A"><img>' }), false);
   assert.equal(empresaValida({ ...buena, salida: '2001"' }), false);
