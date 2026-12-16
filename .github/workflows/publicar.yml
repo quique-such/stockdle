@@ -10,11 +10,7 @@ on:
   pull_request:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
-  # Desde datos.yml, con el commit que acaba de subir.
-  workflow_call:
-    inputs:
-      commit:
-        type: string
+  workflow_call: # desde datos.yml, tras subir los datos de la semana
 
 permissions:
   contents: read
@@ -31,7 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ inputs.commit }}
+          # La punta de la rama, y no el commit que lanzó la ejecución: si ha entrado otro
+          # mientras esperaba, se publica el último.
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc

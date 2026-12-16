@@ -48,7 +48,7 @@ npm run calendario   # rehace los días aún no jugados del calendario
 
 Cada PR pasa los tests y compila, y cada push a `main` además publica el sitio en GitHub Pages (`.github/workflows/publicar.yml`). Si un test falla, no se publica.
 
-Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así que el «hoy» del gráfico es el de la última actualización. Si Yahoo no contesta, se quedan los de la semana anterior y GitHub avisa por correo.
+Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así que el «hoy» del gráfico es el de la última actualización. Las empresas que fallen se quedan con los de la semana anterior, y la ejecución sale en rojo para que se note.
 
 ## Contenido
 

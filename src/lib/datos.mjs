@@ -15,8 +15,14 @@ import { PAISES, SECTORES } from './juego.mjs';
 /** Puntos del gráfico: uno cada dos semanas. Más no se distingue en 560 px. */
 export const PUNTOS = 130;
 
-/** Semanas de cotización mínimas: el gráfico es de cinco años, y uno más corto se vería distinto. */
+/** Semanas con cierre mínimas, por si a la serie le faltan muchas por el medio. */
 const MINIMO_SEMANAS = 240;
+
+/** Entre qué años tiene que cubrir la serie: el gráfico es de cinco, y uno más corto se vería distinto. */
+export const ANOS = [4.9, 5.1];
+
+/** Los años que hay entre dos fechas (aaaa-mm-dd). */
+export const anosEntre = (desde, hasta) => (Date.parse(hasta) - Date.parse(desde)) / (365.25 * 864e5);
 
 /**
  * Si la última semana del gráfico empezó hace más que esto, la serie está
@@ -24,7 +30,7 @@ const MINIMO_SEMANAS = 240;
  * de su semana, y la semana en curso a veces tarda en llegar: son los 7 días
  * de esa semana y 10 de margen.
  */
-export const DIAS_SIN_COTIZAR = 17;
+const DIAS_SIN_COTIZAR = 17;
 
 /** Por encima de esto, la rentabilidad por dividendo es casi seguro un dato roto. */
 export const DIVIDENDO_MAXIMO = 20;
@@ -115,7 +121,8 @@ export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), av
   if (!PAISES[u.pais]) fallo(`país sin nombre «${u.pais}» (añádelo a PAISES en src/lib/juego.mjs)`);
   const serie = serieDe(grafico);
   if (serie.length < MINIMO_SEMANAS) fallo(`solo ${serie.length} semanas de cotización`);
-  const ultimo = serie.at(-1);
+  const ultimo = serie.at(-1), anos = anosEntre(fecha(serie[0].t), fecha(ultimo.t));
+  if (anos < ANOS[0] || anos > ANOS[1]) fallo(`la serie es de ${anos.toFixed(1)} años y el gráfico es de cinco`);
   if ((ahora - ultimo.t) / DIA > DIAS_SIN_COTIZAR) fallo(`la última semana es la del ${fecha(ultimo.t)}: la serie está parada`);
 
   /* Londres cotiza en peniques (GBp): el dividendo también, así que su cociente no cambia; la capitalización sí. */

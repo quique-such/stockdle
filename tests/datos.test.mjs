@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PAISES, SECTORES, empresaDelDia, empresaValida, numeroDelDia } from '../src/lib/juego.mjs';
 import { amplia, separacion } from '../scripts/ampliar-calendario.mjs';
-import { DIVIDENDO_MAXIMO, PUNTOS, accionesDe, dividendoAnual, empresaDesde, reduce, serieDe } from '../src/lib/datos.mjs';
+import { ANOS, DIVIDENDO_MAXIMO, PUNTOS, anosEntre, accionesDe, dividendoAnual, empresaDesde, reduce, serieDe } from '../src/lib/datos.mjs';
 
 const lee = (r) => JSON.parse(readFileSync(new URL(`../${r}`, import.meta.url), 'utf8'));
 const { empresas } = lee('src/data/empresas.json');
@@ -38,8 +38,8 @@ test('cada gráfico tiene sus puntos, en base 1 y con cinco años de historia', 
     assert.equal(e.serie.length, PUNTOS, e.ticker);
     assert.equal(e.serie[0], 1, e.ticker);
     assert.ok(e.serie.every((v) => Number.isFinite(v) && v > 0), e.ticker);
-    const anos = (Date.parse(e.hasta) - Date.parse(e.desde)) / (365.25 * 864e5);
-    assert.ok(anos > 4.9 && anos < 5.1, `${e.ticker}: ${anos.toFixed(2)} años`);
+    const anos = anosEntre(e.desde, e.hasta);
+    assert.ok(anos >= ANOS[0] && anos <= ANOS[1], `${e.ticker}: ${anos.toFixed(2)} años`);
   }
 });
 
@@ -161,6 +161,7 @@ test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo 
   assert.throws(() => empresaDesde(u, grafico(261, '2026-11-23'), s, cambios, ahora), /parada/);
   assert.equal(empresaDesde(u, grafico(261, '2026-12-07'), s, cambios, ahora).hasta, '2026-12-07', 'la semana en curso puede tardar en llegar: la anterior vale');
   assert.throws(() => empresaDesde(u, grafico(120, '2026-12-14'), s, cambios, ahora), /semanas de cotización/);
+  assert.throws(() => empresaDesde(u, grafico(245, '2026-12-14'), s, cambios, ahora), /la serie es de 4\.7 años/, 'lo mismo que exige el test de los datos publicados');
   assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 30]] }), s, cambios, ahora), /dividendo/);
   assert.throws(() => empresaDesde(u, g, series(), cambios, ahora), /acciones/);
   assert.throws(() => empresaDesde({ ...u, sector: 'Cripto' }, g, s, cambios, ahora), /sector desconocido/);
