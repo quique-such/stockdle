@@ -1,6 +1,7 @@
 name: Tests y publicación en GitHub Pages
 
 # En un PR, pasa los tests y compila. En main, además publica el sitio.
+# Solo se publica main: lanzarlo a mano desde otra rama la prueba, pero no la publica.
 
 on:
   push:
@@ -12,6 +13,12 @@ on:
 
 permissions:
   contents: read
+
+# Las ejecuciones de una misma rama van de una en una y en orden: en main, para que no
+# se publique un commit viejo encima de uno nuevo; en un PR, la anterior se cancela.
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   compilar:
@@ -25,23 +32,19 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - if: github.event_name != 'pull_request'
+      - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   publicar:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     needs: compilar
     runs-on: ubuntu-latest
     # Solo este trabajo puede publicar: el de un PR se queda con permiso de lectura.
     permissions:
       pages: write
       id-token: write
-    # Una publicación cada vez, y la que está en marcha se deja acabar.
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.despliegue.outputs.page_url }}
