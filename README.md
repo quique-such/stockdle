@@ -6,7 +6,7 @@ Un juego diario en la línea de Wordle: cada día hay una empresa cotizada ocult
 
 Se juega en [quique-such.github.io/stockdle](https://quique-such.github.io/stockdle/).
 
-![Stockdle a media partida](docs/preview.jpg)
+<img src="docs/preview.png" width="560" alt="Stockdle a media partida, con un reto recibido">
 
 ## Cómo se juega
 
