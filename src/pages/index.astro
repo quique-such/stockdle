@@ -17,6 +17,8 @@ const total = DATOS.empresas.length;
 const ejemplo = { dicha: DATOS.empresas.find((e) => e.ticker === 'ITX')!, oculta: DATOS.empresas.find((e) => e.ticker === 'TEF')! };
 const resultado = compara(ejemplo.dicha, ejemplo.oculta);
 const casillas = resultado.map((r, k) => ({ r, titulo: etiquetaCasilla(k, r) }));
+/* El último cierre de los datos: se actualizan cada semana, no a diario. */
+const alDia = new Date(DATOS.empresas.map((e) => e.hasta).sort().at(-1)!).toLocaleDateString('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' });
 const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 ---
 
@@ -70,6 +72,11 @@ const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</
       <div class="cz-reading" id="cz-reading"></div>
       <p class="cz-key"><i class="cz-hit"></i>igual <i class="cz-near"></i>cerca <i class="cz-far"></i>lejos. La flecha apunta hacia la oculta: hacia arriba, es más grande o reparte más.</p>
     </section>
+
+    <footer class="cz-pie">
+      <p>Hecho por <a href="https://quique-such.github.io/portafolio/">Enrique Such Andreu</a>. El código está en <a href="https://github.com/quique-such/stockdle">GitHub</a>.</p>
+      <p>Datos de Yahoo Finance, al cierre del {alDia}.</p>
+    </footer>
 
     <noscript><p>Este juego necesita JavaScript para funcionar.</p></noscript>
 
