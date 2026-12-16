@@ -92,7 +92,7 @@ body { margin: 0; background: #0d0d0d; color-scheme: dark; }
 .cz-universe { font-size: var(--t-xs); color: var(--muted); }
 .cz-msg { font-size: var(--t-sm); color: var(--muted); min-height: 18px; text-align: center; }
 /* Con la lista abierta lo dice su título. Transparente y no oculto, para que se siga leyendo en voz alta. */
-.cz-play:has(.cz-sugg:not([hidden])) .cz-msg { opacity: 0; }
+.cz-guess:has([aria-expanded="true"]) ~ .cz-msg { opacity: 0; }
 
 /* ---- intentos ---- */
 .cz-legend, .cz-row { display: grid; grid-template-columns: 1fr repeat(4, 46px); gap: 6px; }

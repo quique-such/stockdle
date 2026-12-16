@@ -224,11 +224,14 @@ export function plantilla(n) {
   return `unos ${String(r).replace(/\B(?=(\d{3})+$)/g, '.')}`;
 }
 
-/** Nombre, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
+/** Nombre, sus palabras largas, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
 const normalizadas = new WeakMap();
 export function claves(e) {
   let k = normalizadas.get(e);
-  if (!k) normalizadas.set(e, (k = { nombre: normaliza(e.nombre), ticker: normaliza(e.ticker), alias: (e.alias ?? []).map(normaliza) }));
+  if (!k) {
+    const palabras = e.nombre.split(/[\s-]+/).filter((p) => p.length > 4).map(normaliza);
+    normalizadas.set(e, (k = { nombre: normaliza(e.nombre), palabras, ticker: normaliza(e.ticker), alias: (e.alias ?? []).map(normaliza) }));
+  }
   return k;
 }
 
@@ -285,10 +288,9 @@ export function parecidas(q, empresas) {
   const n = normaliza(q), tope = Math.min(2, Math.floor(n.length / 4));
   if (!tope) return [];
   const cerca = empresas.map((empresa) => {
-    const nombres = [empresa.nombre, ...empresa.nombre.split(/[\s-]+/).filter((p) => p.length > 4)].map((t) => ({ t }));
-    const apodos = (empresa.alias ?? []).map((t) => ({ t, apodo: t }));
-    const mejor = [...nombres, ...apodos].map((x) => ({ ...x, d: distancia(n, normaliza(x.t)) })).reduce((a, b) => (b.d < a.d ? b : a));
-    return { empresa, apodo: mejor.apodo ?? null, d: mejor.d };
+    const k = claves(empresa), nombres = [k.nombre, ...k.palabras];
+    const ds = [...nombres, ...k.alias].map((t) => distancia(n, t)), d = Math.min(...ds);
+    return { empresa, apodo: empresa.alias?.[ds.indexOf(d) - nombres.length] ?? null, d };
   });
   const menor = Math.min(...cerca.map((c) => c.d));
   return menor > tope ? [] : cerca.filter((c) => c.d === menor).map(({ empresa, apodo }) => ({ empresa, apodo }));
