@@ -30,6 +30,7 @@ body { margin: 0; background: #0d0d0d; color-scheme: dark; }
 .cz-iconbtn { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); border: 1px solid var(--line); color: var(--fg); border-radius: var(--r-sm);
   transition: background .15s var(--ease), border-color .15s var(--ease), transform .1s var(--ease); }
 .cz-iconbtn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+a.cz-iconbtn { font-size: var(--t-xs); font-weight: 600; text-decoration: none; }
 .cz-iconbtn:hover { border-color: var(--accent); color: var(--accent); background: var(--tint); }
 .cz-iconbtn:active { transform: translateY(1px); }
 .cz-iconbtn:disabled { opacity: .35; cursor: default; background: var(--surface); border-color: var(--line); }

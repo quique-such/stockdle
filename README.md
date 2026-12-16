@@ -4,7 +4,7 @@
 
 Un juego diario en la línea de Wordle: cada día hay una empresa cotizada oculta y solo ves su gráfico de cinco años, sin nombre ni precios. Tienes seis intentos para adivinarla.
 
-Se juega en [quique-such.github.io/stockdle](https://quique-such.github.io/stockdle/).
+Se juega en [quique-such.github.io/stockdle](https://quique-such.github.io/stockdle/), y en inglés en [/en/](https://quique-such.github.io/stockdle/en/).
 
 <img src="docs/preview.png" width="560" alt="Stockdle a media partida, con un reto recibido">
 
@@ -28,7 +28,7 @@ Es una página estática, sin servidor ni cuentas. Las partidas, la racha y las 
 - **Cada intento se guarda con sus casillas**, una letra por casilla. Así una partida se sigue viendo como se jugó aunque después cambien los datos de las empresas.
 - **El reto** viaja entero en el enlace (`?d=15&r=gkx00`): el día, si se acertó y las casillas de cada intento, en dos caracteres cada uno.
 - **Los datos** tienen dos partes, en ficheros aparte que la página junta al compilar. Para corregir un texto no hace falta volver a traer nada:
-  - Lo que no cambia de un día para otro está escrito a mano en `datos/universo.json`: sector, país de la sede legal, año de salida a bolsa, sede, a qué se dedica, una frase de historia y las marcas por las que se la busca (Zara para Inditex).
+  - Lo que no cambia de un día para otro está escrito a mano. En `datos/universo.json`, lo que vale para los dos idiomas: sector, país de la sede legal, año de salida a bolsa y las marcas por las que se la busca (Zara para Inditex). En `datos/es.json` y `datos/en.json`, los textos de cada uno: sede, a qué se dedica y una frase de historia.
   - Lo que sí cambia lo trae `npm run datos` de Yahoo Finance: el gráfico semanal de cinco años, la capitalización (acciones en circulación por precio, pasada a euros) y la rentabilidad por dividendo (lo repartido en el último año entre el precio).
   - Si un dato de Yahoo no sirve, se pone a mano en `datos/universo.json`: `acciones` (las de Berkshire, que tiene dos clases) o `dividendo` (el importe anual por acción).
 
@@ -60,8 +60,8 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 | `src/textos/es.mjs`, `src/textos/en.mjs` | Todo lo que el juego dice en pantalla en cada idioma, y cómo escribe cifras y fechas |
 | `src/components/Juego.astro`, `src/styles/stockdle.css` | El HTML y los estilos |
 | `src/pages/`, `src/idiomas/` | Una página por idioma (la portada, en español, y `/en/`), y los textos y empresas de cada una |
-| `datos/universo.json` | Las 128 empresas y sus datos escritos a mano |
-| `datos/ingles.json` | Las sedes y a qué se dedica cada empresa, en inglés |
+| `datos/universo.json` | Las 128 empresas y lo escrito a mano que vale para los dos idiomas |
+| `datos/es.json`, `datos/en.json` | La sede, a qué se dedica y la historia de cada empresa, en cada idioma |
 | `datos/calendario.json` | Qué empresa toca cada día |
 | `src/data/cifras.json` | Las cifras y el gráfico de cada empresa, generados por `npm run datos` |
 | `scripts/` | Traer los datos y ampliar el calendario |
@@ -70,7 +70,6 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 
 ## Pendiente
 
-- La versión en inglés (`/en/`) está a medias y sin enlazar: faltan las frases de historia y el botón para cambiar de idioma.
 - Las frases de historia y de a qué se dedica cada empresa, los años de salida a bolsa y las sedes están sin revisar una a una.
 - A Heineken le falta en Yahoo el dividendo de abril de 2026 y su rentabilidad sale baja. El script avisa además de las empresas que han hecho más o menos pagos que el año anterior (once en la última actualización): hay que comprobar una a una si es real o un fallo del dato.
 - No hay forma de retirar una empresa que ya ha salido en el calendario.

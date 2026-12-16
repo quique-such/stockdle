@@ -18,6 +18,7 @@ export default {
   idioma: 'en',
   locale: LOCALE,
   ruta: 'en/',
+  elegir: 'Play in English',
 
   pagina: {
     titulo: `${NOMBRE}, guess the company from its stock chart`,

@@ -1,7 +1,7 @@
 /**
  * Trae de Yahoo Finance lo que cambia de cada empresa del universo
  * (datos/universo.json) y escribe `src/data/cifras.json`. Lo escrito a mano no
- * pasa por aquí: la página lo lee del universo.
+ * pasa por aquí: la página lo lee de datos/.
  *
  *   node scripts/traer-datos.mjs              # trae todo
  *   node scripts/traer-datos.mjs ITX SAN      # solo esas; el resto se queda como estaba

@@ -1,15 +1,18 @@
 ---
 /** La página: lo justo de <head> y, en el <body>, el juego. */
 import '../styles/stockdle.css';
-import type es from '../textos/es.mjs';
+import { BASE, rutaDe } from '../lib/rutas.mjs';
+import en from '../textos/en.mjs';
+import es from '../textos/es.mjs';
 
 interface Props {
   t: typeof es;
 }
 const { t } = Astro.props;
 const { titulo: title, descripcion: description } = t.pagina;
+const pagina = (i: typeof es) => new URL(rutaDe(i), Astro.site).href;
 /* Sin query: `?d=` y `?r=` son del reto y no deben partir la indexación. */
-const canonica = new URL(Astro.url.pathname, Astro.site).href;
+const canonica = pagina(t);
 ---
 
 <html lang={t.idioma}>
@@ -20,10 +23,13 @@ const canonica = new URL(Astro.url.pathname, Astro.site).href;
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonica} />
+    {/* La misma página en cada idioma, para los buscadores; a quien no lea ninguno, la inglesa. */}
+    {[es, en].map((i) => <link rel="alternate" hreflang={i.idioma} href={pagina(i)} />)}
+    <link rel="alternate" hreflang="x-default" href={pagina(en)} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" />
-    <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/favicon.svg`} />
+    <link rel="icon" type="image/svg+xml" href={`${BASE}/favicon.svg`} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
