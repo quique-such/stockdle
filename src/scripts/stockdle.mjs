@@ -387,6 +387,7 @@ function enVista(b) {
  * para no marcar a ciegas una empresa que no se ve.
  */
 function mueveActiva(paso) {
+  propuestaEn = -Infinity; // lo que se elige con las flechas se puede confirmar enseguida
   const caja = $('sugg');
   if (caja.hidden) pintaSugerencias();
   const botones = [...caja.querySelectorAll('button')];

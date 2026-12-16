@@ -170,6 +170,8 @@ test('una errata lleva a la empresa más parecida, y lo que no está en el juego
   for (const [q, nombre] of [['nvidea', 'Nvidia'], ['Nvdia', 'Nvidia'], ['iberdola', 'Iberdrola'], ['cocacoal', 'Coca-Cola'], ['santender', 'Banco Santander'], ['microsfot', 'Microsoft']]) {
     assert.deepEqual(sale(q), [nombre], q);
   }
+  const acciona = [e('ANA', { nombre: 'Acciona' }), e('ANE', { nombre: 'Acciona Energía' })];
+  assert.deepEqual(parecidas('accionna', acciona).map((c) => c.empresa.nombre), ['Acciona'], 'el nombre entero gana a la palabra suelta');
   assert.deepEqual(parecidas('gogle', lista), [{ empresa: lista[6], apodo: 'Google' }], 'por la marca, y dice cuál');
   for (const q of ['Mercadona', 'Samsung', 'hola', 'xyz', 'ene', '']) assert.deepEqual(sale(q), [], q);
 });

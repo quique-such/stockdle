@@ -280,7 +280,8 @@ function distancia(a, b) {
 /**
  * Las empresas a las que más se parece lo escrito, para una errata: «nvidea»,
  * «iberdola». Se compara con el nombre entero, sus palabras largas («Santander»)
- * y sus apodos. Se admite una letra mal, o dos desde las ocho; con menos de
+ * y sus apodos; a igual parecido, una palabra suelta cede ante un nombre entero
+ * («accionna» es Acciona, no Acciona Energía). Se admite una letra mal, o dos desde las ocho; con menos de
  * cuatro casi todo se parece a algo. Cada una viene con su `apodo` si es a eso
  * a lo que se parece («gogle»: Google, de Alphabet).
  */
@@ -290,10 +291,12 @@ export function parecidas(q, empresas) {
   const cerca = empresas.map((empresa) => {
     const k = claves(empresa), nombres = [k.nombre, ...k.palabras];
     const ds = [...nombres, ...k.alias].map((t) => distancia(n, t)), d = Math.min(...ds);
-    return { empresa, apodo: empresa.alias?.[ds.indexOf(d) - nombres.length] ?? null, d };
+    /* Medio punto más si solo se parece a una palabra: desempata sin pasar por delante de nadie. */
+    const i = ds.indexOf(d), apodo = empresa.alias?.[i - nombres.length] ?? null;
+    return { empresa, apodo, d: i > 0 && !apodo ? d + 0.5 : d };
   });
   const menor = Math.min(...cerca.map((c) => c.d));
-  return menor > tope ? [] : cerca.filter((c) => c.d === menor).map(({ empresa, apodo }) => ({ empresa, apodo }));
+  return Math.floor(menor) > tope ? [] : cerca.filter((c) => c.d === menor).map(({ empresa, apodo }) => ({ empresa, apodo }));
 }
 
 /**
