@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   EMOJI, MAX_INTENTOS, NOMBRE, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, filaDe, lectura, leeCodigoReto, pistas, plantilla,
-  enlaceReto, fechaDe, numeroDe, numeroDelDia, resultadosDe, segundosHastaMedianoche, textoCompartir,
+  enlaceReto, fechaDe, numeroDe, numeroDelDia, parecidas, resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../src/lib/juego.mjs';
 
 const e = (ticker, extra = {}) => ({ nombre: ticker, ticker, sector: 'Finanzas', pais: 'ES', cap: 100, div: 3, ...extra });
@@ -161,4 +161,17 @@ test('el buscador ignora tildes y mayúsculas, busca por ticker y no repite lo y
   assert.deepEqual(coincidencias('zara', [itx, ...lista]), [itx]);
   assert.equal(apodo('zar', itx), 'Zara');
   assert.equal(apodo('indi', itx), null, 'si casa por el nombre, no hace falta decir el apodo');
+});
+
+test('una errata lleva a la empresa más parecida, y lo que no está en el juego no se parece a ninguna', () => {
+  const lista = [['Nvidia'], ['Iberdrola'], ['Coca-Cola'], ['Banco Santander'], ['Microsoft'], ['Merck'], ['Alphabet', ['Google']], ['Enel'], ['Eni']]
+    .map(([nombre, alias], i) => e(`X${i}`, { nombre, alias }));
+  const sale = (q) => parecidas(q, lista).map((c) => c.apodo ?? c.empresa.nombre);
+  for (const [q, nombre] of [['nvidea', 'Nvidia'], ['Nvdia', 'Nvidia'], ['iberdola', 'Iberdrola'], ['cocacoal', 'Coca-Cola'], ['santender', 'Banco Santander'], ['microsfot', 'Microsoft']]) {
+    assert.deepEqual(sale(q), [nombre], q);
+  }
+  const acciona = [e('ANA', { nombre: 'Acciona' }), e('ANE', { nombre: 'Acciona Energía' })];
+  assert.deepEqual(parecidas('accionna', acciona).map((c) => c.empresa.nombre), ['Acciona'], 'el nombre entero gana a la palabra suelta');
+  assert.deepEqual(parecidas('gogle', lista), [{ empresa: lista[6], apodo: 'Google' }], 'por la marca, y dice cuál');
+  for (const q of ['Mercadona', 'Samsung', 'hola', 'xyz', 'ene', '']) assert.deepEqual(sale(q), [], q);
 });

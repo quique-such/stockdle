@@ -14,7 +14,7 @@ Se juega en [quique-such.github.io/stockdle](https://quique-such.github.io/stock
 - Verde es acierto, amarillo es cerca y, en las cifras, una flecha dice si la oculta es más grande o reparte más.
 - A partir del segundo fallo salen pistas: año de salida a bolsa, empleados, ciudad de la sede e inicial.
 - Al acabar puedes retar a un amigo. El enlace lleva tu cuadrícula, sin las empresas que has dicho, y él juega la misma empresa.
-- Puedes buscar una empresa por su nombre, por sus siglas en bolsa o por una marca suya: «zara» lleva a Inditex.
+- Puedes buscar una empresa por su nombre, por sus siglas en bolsa o por una marca suya: «zara» lleva a Inditex. Si hay una errata, te propone la más parecida sin gastar el intento.
 - La empresa cambia a las 00:00 de Madrid. Los días anteriores se pueden jugar desde el calendario, pero no cuentan para la racha.
 
 Hay 128 empresas: el IBEX 35 y las grandes de Estados Unidos y Europa.

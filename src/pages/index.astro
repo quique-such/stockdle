@@ -56,7 +56,7 @@ const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</
     <section class="cz-play" id="cz-play" hidden>
       <div class="cz-play-head"><span>Intento <b id="cz-attempt" class="cz-num"></b> de {MAX_INTENTOS}<span class="cz-dots" id="cz-dots"></span></span><span id="cz-next-hint"></span></div>
       <div class="cz-guess" id="cz-guess-box">
-        <input id="cz-guess-input" type="text" placeholder="Escribe una empresa… (p. ej. Inditex)" autocomplete="off" aria-label="Empresa" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-controls="cz-sugg" aria-expanded="false" />
+        <input id="cz-guess-input" type="text" maxlength="60" placeholder="Escribe una empresa… (p. ej. Inditex)" autocomplete="off" aria-label="Empresa" enterkeyhint="go" role="combobox" aria-autocomplete="list" aria-controls="cz-sugg" aria-expanded="false" />
         <button class="cz-btn" id="cz-btn-guess" type="button">Probar</button>
         <div class="cz-sugg" id="cz-sugg" role="listbox" aria-label="Empresas que casan" hidden></div>
       </div>

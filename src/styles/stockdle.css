@@ -83,6 +83,7 @@ body { margin: 0; background: #0d0d0d; color-scheme: dark; }
 .cz-guess.cz-shake { animation: cz-shake .4s var(--ease); }
 @keyframes cz-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .cz-sugg { position: absolute; left: 0; right: 0; top: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); max-height: 240px; overflow-y: auto; box-shadow: 0 10px 28px rgba(0,0,0,.5); z-index: 5; animation: cz-pop-in .14s var(--ease) both; }
+.cz-sugg:not([data-titulo=""])::before { content: attr(data-titulo); display: block; padding: 10px 14px 4px; font-size: var(--t-sm); color: var(--muted); }
 .cz-sugg.cz-up { top: auto; bottom: calc(100% + 6px); }
 .cz-sugg button { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 9px 14px; border: 0; background: none; color: var(--fg); font-size: var(--t-md); transition: background .1s; }
 /* Sin :hover aparte: el ratón mueve la misma marca que las flechas, así nunca se ven dos filas resaltadas. */
@@ -90,6 +91,8 @@ body { margin: 0; background: #0d0d0d; color-scheme: dark; }
 .cz-sugg small { color: var(--muted); font-size: var(--t-xs); white-space: nowrap; }
 .cz-universe { font-size: var(--t-xs); color: var(--muted); }
 .cz-msg { font-size: var(--t-sm); color: var(--muted); min-height: 18px; text-align: center; }
+/* Con la lista abierta lo dice su título. Transparente y no oculto, para que se siga leyendo en voz alta. */
+.cz-guess:has([aria-expanded="true"]) ~ .cz-msg { opacity: 0; }
 
 /* ---- intentos ---- */
 .cz-legend, .cz-row { display: grid; grid-template-columns: 1fr repeat(4, 46px); gap: 6px; }

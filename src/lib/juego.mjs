@@ -224,11 +224,14 @@ export function plantilla(n) {
   return `unos ${String(r).replace(/\B(?=(\d{3})+$)/g, '.')}`;
 }
 
-/** Nombre, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
+/** Nombre, sus palabras largas, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
 const normalizadas = new WeakMap();
 export function claves(e) {
   let k = normalizadas.get(e);
-  if (!k) normalizadas.set(e, (k = { nombre: normaliza(e.nombre), ticker: normaliza(e.ticker), alias: (e.alias ?? []).map(normaliza) }));
+  if (!k) {
+    const palabras = e.nombre.split(/[\s-]+/).filter((p) => p.length > 4).map(normaliza);
+    normalizadas.set(e, (k = { nombre: normaliza(e.nombre), palabras, ticker: normaliza(e.ticker), alias: (e.alias ?? []).map(normaliza) }));
+  }
   return k;
 }
 
@@ -259,6 +262,41 @@ export function coincidencias(q, empresas, yaDichas = [], max = 8) {
   const casan = empresas.filter((e) => !yaDichas.includes(e)).map((e) => [orden(e), e]).filter(([o]) => o < 4).sort((a, b) => a[0] - b[0]);
   const empiezan = casan.filter(([o]) => o < 3).length;
   return casan.slice(0, Math.max(max, empiezan)).map(([, e]) => e);
+}
+
+/** Cuántas letras hay que cambiar, quitar, poner o intercambiar con la de al lado para pasar de `a` a `b`. */
+function distancia(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/**
+ * Las empresas a las que más se parece lo escrito, para una errata: «nvidea»,
+ * «iberdola». Se compara con el nombre entero, sus palabras largas («Santander»)
+ * y sus apodos; a igual parecido, una palabra suelta cede ante un nombre entero
+ * («accionna» es Acciona, no Acciona Energía). Se admite una letra mal, o dos desde las ocho; con menos de
+ * cuatro casi todo se parece a algo. Cada una viene con su `apodo` si es a eso
+ * a lo que se parece («gogle»: Google, de Alphabet).
+ */
+export function parecidas(q, empresas) {
+  const n = normaliza(q), tope = Math.min(2, Math.floor(n.length / 4));
+  if (!tope) return [];
+  const cerca = empresas.map((empresa) => {
+    const k = claves(empresa), nombres = [k.nombre, ...k.palabras];
+    const ds = [...nombres, ...k.alias].map((t) => distancia(n, t)), d = Math.min(...ds);
+    /* Medio punto más si solo se parece a una palabra: desempata sin pasar por delante de nadie. */
+    const i = ds.indexOf(d), apodo = empresa.alias?.[i - nombres.length] ?? null;
+    return { empresa, apodo, d: i > 0 && !apodo ? d + 0.5 : d };
+  });
+  const menor = Math.min(...cerca.map((c) => c.d));
+  return Math.floor(menor) > tope ? [] : cerca.filter((c) => c.d === menor).map(({ empresa, apodo }) => ({ empresa, apodo }));
 }
 
 /**
