@@ -286,21 +286,15 @@ export function parecidas(q, empresas) {
 
 /**
  * Las empresas del juego, en el orden del universo: lo escrito a mano
- * (datos/universo.json) con sus cifras de Yahoo (src/data/cifras.json). Van en
- * ficheros aparte para que un texto corregido llegue a la página sin volver a
- * pedir nada. Las cifras van por `simbolo` y no por ticker: si otra empresa
- * ocupa un ticker, no hereda el gráfico de la anterior.
- *
- * `traduccion` (datos/ingles.json) cambia la sede y a qué se dedica. La
- * historia aún no está traducida: en otro idioma va vacía.
+ * (datos/universo.json) con sus cifras de Yahoo (src/data/cifras.json) y sus
+ * textos en un idioma (datos/es.json o datos/en.json). Van en ficheros aparte
+ * para que un texto corregido llegue a la página sin volver a pedir nada, y
+ * cada página lleve solo los suyos. Se juntan por `simbolo` y no por ticker:
+ * si otra empresa ocupa un ticker, no hereda nada de la anterior.
  */
-export const juntaEmpresas = (universo, cifras, traduccion) => universo.empresas.map(
+export const juntaEmpresas = (universo, cifras, textos) => universo.empresas.map(
   /* Lo que solo sirve para traer los datos se queda fuera. */
-  ({ simbolo, acciones, dividendo, ...escrito }) => ({
-    ...escrito,
-    ...cifras.empresas[simbolo],
-    ...(traduccion && { sede: traduccion.sedes[escrito.sede], historia: '', ...traduccion.empresas[simbolo] }),
-  }),
+  ({ simbolo, acciones, dividendo, ...escrito }) => ({ ...escrito, ...cifras.empresas[simbolo], ...textos.empresas[simbolo] }),
 );
 
 /** ¿Sirven estas cifras para las casillas y el gráfico? */

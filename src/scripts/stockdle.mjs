@@ -216,7 +216,7 @@ function pintaFinal() {
   $('end').innerHTML = `
     <div class="cz-verdict">${juego.won ? t.final.aciertos[n - 1] : t.final.fallo}</div>
     <div class="cz-answer">${esc(o.nombre)} <span>${o.ticker === o.nombre ? '' : `${esc(o.ticker)} `}${bandera(o)} ${t.paises[o.pais]}</span></div>
-    ${o.historia ? `<p class="cz-story">${esc(o.historia)}</p>` : ''}
+    <p class="cz-story">${esc(o.historia)}</p>
     <div class="cz-facts">
       <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[0].nombre}</div><div class="cz-v">${esc(t.sector(o.sector))}</div></div>
       <div class="cz-fact"><div class="cz-eyebrow">${t.final.salida}</div><div class="cz-v cz-num">${esc(o.salida)}</div></div>
@@ -521,6 +521,8 @@ export function arranca(textos, lista) {
     else if (e.key === 'Escape') cierraSugerencias();
   });
   document.addEventListener('click', (e) => { if (!$('guess-box').contains(e.target)) cierraSugerencias(); });
+  /* Cambiar de idioma no pierde el reto por el que se llegó. */
+  $('btn-idioma').href += location.search;
   $('btn-guess').onclick = () => prueba();
   $('btn-help').onclick = () => { $('help').hidden = false; };
   $('btn-help-close').onclick = () => { $('help').hidden = true; $('guess-input').focus(); };

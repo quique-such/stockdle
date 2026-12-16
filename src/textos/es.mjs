@@ -7,7 +7,7 @@
  * siempre en ese orden.
  *
  * No está aquí lo escrito a mano de cada empresa (sede, a qué se dedica,
- * historia): son datos, de datos/universo.json.
+ * historia): son datos, de datos/es.json.
  *
  * Muchos se pintan sin escapar: solo los marcados con «HTML» llevan etiquetas
  * de HTML, y los demás van sin «<», «&» ni comillas dobles.
@@ -23,6 +23,8 @@ export default {
   locale: LOCALE,
   /** Dónde está su página, desde la raíz del sitio. */
   ruta: '',
+  /** El botón que lleva a esta página desde la del otro idioma. */
+  elegir: 'Jugar en español',
 
   pagina: {
     titulo: `${NOMBRE}, adivina la empresa por su gráfico`,
