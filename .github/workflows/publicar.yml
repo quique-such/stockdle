@@ -11,6 +11,9 @@ on:
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
   workflow_call: # desde datos.yml, tras subir los datos de la semana
+    inputs:
+      rama:
+        type: string
 
 permissions:
   contents: read
@@ -27,9 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # La punta de la rama, y no el commit que lanzó la ejecución: si ha entrado otro
-          # mientras esperaba, se publica el último.
-          ref: ${{ github.ref }}
+          ref: ${{ inputs.rama }} # vacío, el commit que lanzó la ejecución
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc

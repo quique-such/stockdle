@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: write # subir el commit
     outputs:
-      subir: ${{ steps.subir.outcome }}
+      datos: ${{ steps.datos.outcome }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -37,26 +37,31 @@ jobs:
         timeout-minutes: 30
         run: npm run datos
       - run: npm test
-      - id: subir
-        name: Subir los cambios
+      - name: Subir los cambios
         run: |
           git config user.name 'Enrique Such Andreu'
           git config user.email '275764182+quique-such@users.noreply.github.com'
           git commit -am 'Actualiza los datos de la semana'
           git pull --rebase
           git push
-      # Al final, para que la ejecución salga en rojo y GitHub avise por correo.
-      - name: Avisar si ha fallado alguna empresa
-        if: steps.datos.outcome == 'failure'
-        run: echo 'Mira en «npm run datos» qué ha fallado' && exit 1
 
   # Aquí mismo, y no con el push: uno hecho desde un workflow no lanza otros, y así
-  # un fallo al publicar también se avisa. Publica lo que se haya subido, aunque falten datos.
+  # un fallo al publicar también se avisa.
   publicar:
     needs: actualizar
-    if: ${{ !cancelled() && needs.actualizar.outputs.subir == 'success' }}
     permissions:
       contents: read
       pages: write
       id-token: write
     uses: ./.github/workflows/publicar.yml
+    with:
+      rama: main # con los datos recién subidos, y lo que haya entrado después
+
+  # Aparte, para que un fallo de alguna empresa ponga la ejecución en rojo (y GitHub
+  # avise por correo) sin impedir que se publique el resto.
+  avisar:
+    needs: actualizar
+    if: needs.actualizar.outputs.datos == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Han fallado datos. Mira cuáles en actualizar, en el paso npm run datos' && exit 1

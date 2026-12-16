@@ -79,6 +79,8 @@ async function principal() {
     }
   }
   avisos.forEach((a) => console.warn(`  ! ${a}`));
+  /* En GitHub, también en la página de la ejecución. Juntos, porque solo enseña diez por paso. */
+  if (process.env.GITHUB_ACTIONS && avisos.length) console.log(`::warning title=Dividendos por revisar::${avisos.join('%0A')}`);
   fallos.forEach((f) => console.error(`  ✗ ${f}`));
   if (empresas.length < universo.length) throw new Error(`faltan ${universo.length - empresas.length} empresas y no hay datos anteriores de ellas`);
   const rotas = empresas.filter((e) => !empresaValida(e)).map((e) => e.ticker);
