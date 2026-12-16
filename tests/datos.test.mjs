@@ -1,21 +1,21 @@
 /**
- * Lo que trae scripts/traer-datos.mjs (src/data/empresas.json) y el universo
+ * Lo que trae scripts/traer-datos.mjs (src/data/cifras.json) y el universo
  * escrito a mano (datos/universo.json). Sin red: se lee el fichero generado,
  * que es lo que se publica.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PAISES, SECTORES, claves, empresaDelDia, empresaValida, normaliza, numeroDelDia } from '../src/lib/juego.mjs';
+import { PAISES, SECTORES, claves, empresaDelDia, empresaValida, juntaEmpresas, normaliza, numeroDelDia } from '../src/lib/juego.mjs';
 import { amplia, separacion } from '../scripts/ampliar-calendario.mjs';
-import { ANOS, DIVIDENDO_MAXIMO, PUNTOS, anosEntre, accionesDe, dividendoAnual, empresaDesde, reduce, serieDe } from '../src/lib/datos.mjs';
+import { ANOS, DIVIDENDO_MAXIMO, PUNTOS, anosEntre, accionesDe, cifrasDe, dividendoAnual, reduce, serieDe } from '../src/lib/datos.mjs';
 
 const lee = (r) => JSON.parse(readFileSync(new URL(`../${r}`, import.meta.url), 'utf8'));
-const { empresas } = lee('src/data/empresas.json');
-const { empresas: universo } = lee('datos/universo.json');
+const UNIVERSO = lee('datos/universo.json'), CIFRAS = lee('src/data/cifras.json');
+const empresas = juntaEmpresas(UNIVERSO, CIFRAS);
 
-test('están todas las del universo, en su orden', () => {
-  assert.deepEqual(empresas.map((e) => e.ticker), universo.map((u) => u.ticker));
+test('cada empresa del universo tiene sus cifras, y no sobra ninguna (si falla: npm run datos)', () => {
+  assert.deepEqual(Object.keys(CIFRAS.empresas).sort(), UNIVERSO.empresas.map((u) => u.simbolo).sort());
   assert.equal(new Set(empresas.map((e) => e.ticker)).size, empresas.length, 'tickers únicos');
   assert.equal(new Set(empresas.map((e) => e.nombre)).size, empresas.length, 'nombres únicos');
 });
@@ -32,9 +32,8 @@ test('cada empresa trae lo que pintan las casillas y el resultado', () => {
   }
 });
 
-/* También en el universo: si no, una frase mala pasaría el PR y haría fallar la actualización del sábado. */
 test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', () => {
-  for (const e of [...universo, ...empresas]) {
+  for (const e of empresas) {
     assert.ok(typeof e.hace === 'string' && e.hace.length > 5 && e.hace.length <= 60, `${e.ticker}: «${e.hace}»`);
     const k = claves(e), hace = normaliza(e.hace);
     /* «banco» lo dice cualquiera. */
@@ -139,45 +138,50 @@ test('reduce: n puntos, el primero y el último incluidos, en base 1', () => {
   assert.deepEqual(reduce([{ precio: 3 }, { precio: 4 }], 2), [1, 1.333], 'tres decimales');
 });
 
-test('una empresa: capitalización en euros, dividendo en % y lo escrito a mano tal cual', () => {
-  const u = { nombre: 'X', ticker: 'X', simbolo: 'X', sector: 'Tecnología', pais: 'US', salida: 2000, sede: 'Austin', hace: 'cosas', historia: 'h' };
+test('una empresa: capitalización en euros, dividendo en % y el gráfico', () => {
+  const u = { simbolo: 'X' };
   const ahora = new Date('2026-12-15T00:00:00Z'), cambios = { EURUSD: 1.1, EURGBP: 0.8 };
   const g = grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 2]] });
-  const ok = empresaDesde(u, g, series(['2026-07-31', 1.1e9]), cambios, ahora);
+  const ok = cifrasDe(u, g, series(['2026-07-31', 1.1e9]), cambios, ahora);
   assert.equal(ok.cap, 100, '1.100 millones de acciones a 100 $ son 100.000 millones de euros');
   assert.equal(ok.div, 2);
-  assert.deepEqual([ok.sector, ok.pais, ok.salida, ok.sede, ok.hace, ok.historia], ['Tecnología', 'US', 2000, 'Austin', 'cosas', 'h']);
   assert.equal(ok.serie.length, PUNTOS);
   assert.deepEqual([ok.desde, ok.hasta], ['2021-12-20', '2026-12-14']);
-  assert.equal(empresaDesde({ ...u, acciones: 2.2e9 }, g, null, cambios, ahora).cap, 200, 'las acciones a mano mandan');
-  const londres = empresaDesde(u, grafico(261, '2026-12-14', { divisa: 'GBp', dividendos: [['2026-06-01', 3]] }), series(['2026-07-31', 8e9]), cambios, ahora);
+  assert.equal(cifrasDe({ ...u, acciones: 2.2e9 }, g, null, cambios, ahora).cap, 200, 'las acciones a mano mandan');
+  const londres = cifrasDe(u, grafico(261, '2026-12-14', { divisa: 'GBp', dividendos: [['2026-06-01', 3]] }), series(['2026-07-31', 8e9]), cambios, ahora);
   assert.equal(londres.cap, 10, 'Londres cotiza en peniques: 8.000 millones de acciones a 100 p son 10.000 millones de euros');
   assert.equal(londres.div, 3, 'y el dividendo, también en peniques, no cambia');
-  assert.equal(empresaDesde({ ...u, dividendo: 5 }, g, series(['2026-07-31', 1.1e9]), cambios, ahora).div, 5, 'el dividendo a mano manda');
+  assert.equal(cifrasDe({ ...u, dividendo: 5 }, g, series(['2026-07-31', 1.1e9]), cambios, ahora).div, 5, 'el dividendo a mano manda');
   const avisos = [];
-  empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2025-04-23', 1], ['2025-07-30', 1], ['2026-08-07', 1]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a));
+  cifrasDe(u, grafico(261, '2026-12-14', { dividendos: [['2025-04-23', 1], ['2025-07-30', 1], ['2026-08-07', 1]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a));
   assert.match(avisos.join(), /1 pago de dividendo menos/, 'avisa si puede faltar un pago');
-  empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2025-06-20', 1], ['2026-03-02', 1], ['2026-06-19', 1]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a));
+  cifrasDe(u, grafico(261, '2026-12-14', { dividendos: [['2025-06-20', 1], ['2026-03-02', 1], ['2026-06-19', 1]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a));
   assert.match(avisos[1], /1 pago de dividendo más que el año anterior/, 'y si hay alguno de más');
-  assert.equal(empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2025-05-05', 3]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a)).div, 0);
+  assert.equal(cifrasDe(u, grafico(261, '2026-12-14', { dividendos: [['2025-05-05', 3]] }), series(['2026-07-31', 1.1e9]), cambios, ahora, (a) => avisos.push(a)).div, 0);
   assert.match(avisos[2], /último dividendo tiene más de 400 días/, 'y si el último pago ha caducado');
 });
 
-test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo roto, sin acciones, sector, país o divisa desconocidos', () => {
-  const u = { nombre: 'X', ticker: 'X', simbolo: 'X', sector: 'Tecnología', pais: 'US', salida: 2000, historia: 'h' };
+test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo roto, sin acciones o con una divisa desconocida', () => {
+  const u = { simbolo: 'X' };
   const ahora = new Date('2026-12-15T00:00:00Z'), cambios = { EURUSD: 1.1 }, s = series(['2026-07-31', 1e9]);
   const g = grafico(261, '2026-12-14');
-  assert.equal(empresaDesde(u, g, s, cambios, ahora).div, 0, 'las que no reparten traen 0 (Amazon, Tesla)');
-  assert.throws(() => empresaDesde(u, grafico(261, '2026-11-23'), s, cambios, ahora), /parada/);
-  assert.equal(empresaDesde(u, grafico(261, '2026-12-07'), s, cambios, ahora).hasta, '2026-12-07', 'la semana en curso puede tardar en llegar: la anterior vale');
-  assert.throws(() => empresaDesde(u, grafico(120, '2026-12-14'), s, cambios, ahora), /semanas de cotización/);
-  assert.throws(() => empresaDesde(u, grafico(245, '2026-12-14'), s, cambios, ahora), /la serie es de 4\.7 años/, 'lo mismo que exige el test de los datos publicados');
-  assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 30]] }), s, cambios, ahora), /dividendo/);
-  assert.throws(() => empresaDesde(u, g, series(), cambios, ahora), /acciones/);
-  assert.throws(() => empresaDesde({ ...u, sector: 'Cripto' }, g, s, cambios, ahora), /sector desconocido/);
-  assert.throws(() => empresaDesde({ ...u, pais: 'JP' }, g, s, cambios, ahora), /país desconocido/);
-  assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { divisa: 'JPY' }), s, cambios, ahora), /divisa/);
-  assert.throws(() => empresaDesde(u, g, s, {}, ahora), /sin el cambio/);
+  assert.equal(cifrasDe(u, g, s, cambios, ahora).div, 0, 'las que no reparten traen 0 (Amazon, Tesla)');
+  assert.throws(() => cifrasDe(u, grafico(261, '2026-11-23'), s, cambios, ahora), /parada/);
+  assert.equal(cifrasDe(u, grafico(261, '2026-12-07'), s, cambios, ahora).hasta, '2026-12-07', 'la semana en curso puede tardar en llegar: la anterior vale');
+  assert.throws(() => cifrasDe(u, grafico(120, '2026-12-14'), s, cambios, ahora), /semanas de cotización/);
+  assert.throws(() => cifrasDe(u, grafico(245, '2026-12-14'), s, cambios, ahora), /la serie es de 4\.7 años/, 'lo mismo que exige el test de los datos publicados');
+  assert.throws(() => cifrasDe(u, grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 30]] }), s, cambios, ahora), /dividendo/);
+  assert.throws(() => cifrasDe(u, g, series(), cambios, ahora), /acciones/);
+  assert.throws(() => cifrasDe(u, grafico(261, '2026-12-14', { divisa: 'JPY' }), s, cambios, ahora), /divisa/);
+  assert.throws(() => cifrasDe(u, g, s, {}, ahora), /sin el cambio/);
+  assert.throws(() => cifrasDe({ ...u, acciones: 1 }, g, null, cambios, ahora), /no puede pintar/, 'una capitalización que se queda en 0');
+});
+
+test('una empresa junta lo escrito a mano con las cifras de su símbolo', () => {
+  const cifras = { empresas: { 'SAN.MC': { cap: 100, div: 2 } } };
+  const u = { nombre: 'Banco Santander', ticker: 'SAN', simbolo: 'SAN.MC', hace: 'banco', acciones: 5, dividendo: 1 };
+  assert.deepEqual(juntaEmpresas({ empresas: [u] }, cifras), [{ nombre: 'Banco Santander', ticker: 'SAN', hace: 'banco', cap: 100, div: 2 }], 'sin lo que solo sirve para traer los datos');
+  assert.equal(juntaEmpresas({ empresas: [{ ...u, nombre: 'Sanofi', simbolo: 'SAN.PA' }] }, cifras)[0].cap, undefined, 'otra empresa con el mismo ticker no hereda las de la anterior');
 });
 
 test('empresaValida: lo que se pinta en la página tiene forma conocida', () => {

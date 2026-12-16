@@ -10,15 +10,16 @@
  */
 import {
   EPOCH_UTC, MAX_INTENTOS, PAISES,
-  apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, parecidas, pistas,
+  apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, juntaEmpresas, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, parecidas, pistas,
   resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
 import t from '../textos/es.mjs';
-import DATOS from '../data/empresas.json';
+import CIFRAS from '../data/cifras.json';
+import UNIVERSO from '../../datos/universo.json';
 import CALENDARIO from '../../datos/calendario.json';
 
 /** Las empresas del juego: van dentro del código de la página. */
-const empresas = DATOS.empresas;
+const empresas = juntaEmpresas(UNIVERSO, CIFRAS);
 
 /** Dónde se juega: la dirección que llevan los retos. Vale para cualquier dominio en el que se publique. */
 const URL_JUEGO = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/`, location.origin).href;

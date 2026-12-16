@@ -1,5 +1,5 @@
 /**
- * Cómo se convierte lo que da Yahoo Finance en una empresa del juego. Sin red:
+ * Cómo se convierte lo que da Yahoo Finance en las cifras de una empresa. Sin red:
  * lo usan scripts/traer-datos.mjs y los tests.
  *
  * Por empresa, dos respuestas:
@@ -10,7 +10,7 @@
  * Lo que no cambia de un día para otro (sector, país, sede…) va escrito a
  * mano en datos/universo.json.
  */
-import { PAISES, SECTORES } from './juego.mjs';
+import { cifrasValidas } from './juego.mjs';
 
 /** Puntos del gráfico: uno cada dos semanas. Más no se distingue en 560 px. */
 export const PUNTOS = 130;
@@ -110,15 +110,13 @@ export function cambioDe(grafico) {
 }
 
 /**
- * La empresa del juego a partir de su entrada del universo (lo escrito a mano)
- * y lo que devuelve Yahoo. LANZA si falta algo o algo no se puede comparar:
- * una casilla calculada con un dato inventado da una pista falsa. Lo dudoso
- * pero publicable se lo dice a `avisa`.
+ * Las cifras de una empresa (lo que va en src/data/cifras.json) a partir de su
+ * entrada del universo y lo que devuelve Yahoo. LANZA si falta algo o algo no
+ * se puede comparar: una casilla calculada con un dato inventado da una pista
+ * falsa. Lo dudoso pero publicable se lo dice a `avisa`.
  */
-export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), avisa = () => {}) {
+export function cifrasDe(u, grafico, series, cambios, ahora = new Date(), avisa = () => {}) {
   const fallo = (m) => { throw new Error(`${u.simbolo}: ${m}`); };
-  if (!SECTORES.includes(u.sector)) fallo(`sector desconocido «${u.sector}» (añádelo a SECTORES en src/lib/juego.mjs)`);
-  if (!PAISES[u.pais]) fallo(`país desconocido «${u.pais}» (añádelo a PAISES en src/lib/juego.mjs y su nombre a src/textos/)`);
   const serie = serieDe(grafico);
   if (serie.length < MINIMO_SEMANAS) fallo(`solo ${serie.length} semanas de cotización`);
   const ultimo = serie.at(-1), anos = anosEntre(fecha(serie[0].t), fecha(ultimo.t));
@@ -144,14 +142,14 @@ export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), av
   const div = (importe / ultimo.precio) * 100;
   if (div > DIVIDENDO_MAXIMO) fallo(`rentabilidad por dividendo de ${div.toFixed(1)} %: revisa el dato`);
 
-  return {
-    nombre: u.nombre, ticker: u.ticker, sector: u.sector, pais: u.pais,
+  const cifras = {
     cap: Math.round(capEur / 1e8) / 10, // miles de millones de euros, con un decimal
     div: Math.round(div * 100) / 100,   // %
-    salida: u.salida, sede: u.sede, hace: u.hace, historia: u.historia, ...(u.alias ? { alias: u.alias } : {}),
     desde: fecha(serie[0].t), hasta: fecha(ultimo.t),
     serie: reduce(serie),
   };
+  if (!cifrasValidas(cifras)) fallo('salen cifras que la página no puede pintar');
+  return cifras;
 }
 
 const fecha = (t) => new Date(t).toISOString().slice(0, 10);

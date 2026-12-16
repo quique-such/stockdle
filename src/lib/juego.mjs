@@ -285,6 +285,22 @@ export function parecidas(q, empresas) {
 }
 
 /**
+ * Las empresas del juego, en el orden del universo: lo escrito a mano
+ * (datos/universo.json) con sus cifras de Yahoo (src/data/cifras.json). Van en
+ * ficheros aparte para que un texto corregido llegue a la página sin volver a
+ * pedir nada. Las cifras van por `simbolo` y no por ticker: si otra empresa
+ * ocupa un ticker, no hereda el gráfico de la anterior.
+ */
+export const juntaEmpresas = (universo, cifras) => universo.empresas.map(
+  /* Lo que solo sirve para traer los datos se queda fuera. */
+  ({ simbolo, acciones, dividendo, ...escrito }) => ({ ...escrito, ...cifras.empresas[simbolo] }),
+);
+
+/** ¿Sirven estas cifras para las casillas y el gráfico? */
+export const cifrasValidas = (c) => Number.isFinite(c.cap) && c.cap > 0 && Number.isFinite(c.div) && c.div >= 0
+  && Array.isArray(c.serie) && c.serie.length >= 2 && c.serie.every((v) => Number.isFinite(v) && v > 0);
+
+/**
  * ¿Trae esta empresa todo lo que necesitan las casillas y el gráfico? Un
  * campo que falte daría casillas falsas (`cap / undefined` es NaN) o un
  * gráfico roto.
@@ -292,7 +308,5 @@ export function parecidas(q, empresas) {
 export function empresaValida(e) {
   return !!e && typeof e.ticker === 'string' && /^[A-Z0-9.]+$/.test(e.ticker) && typeof e.nombre === 'string' && e.nombre.length > 0
     && Number.isInteger(e.salida) && typeof e.historia === 'string'
-    && SECTORES.includes(e.sector) && !!PAISES[e.pais]
-    && Number.isFinite(e.cap) && e.cap > 0 && Number.isFinite(e.div) && e.div >= 0
-    && Array.isArray(e.serie) && e.serie.length >= 2 && e.serie.every((v) => Number.isFinite(v) && v > 0);
+    && SECTORES.includes(e.sector) && !!PAISES[e.pais] && cifrasValidas(e);
 }

@@ -27,7 +27,7 @@ Es una página estática, sin servidor ni cuentas. Las partidas, la racha y las 
 - **La empresa de cada día** sale de `datos/calendario.json`, un calendario fijo en el que una empresa no repite hasta 120 días después. Es un fichero y no una fórmula para que añadir una empresa no cambie los días ya jugados.
 - **Cada intento se guarda con sus casillas**, una letra por casilla. Así una partida se sigue viendo como se jugó aunque después cambien los datos de las empresas.
 - **El reto** viaja entero en el enlace (`?d=15&r=gkx00`): el día, si se acertó y las casillas de cada intento, en dos caracteres cada uno.
-- **Los datos** tienen dos partes:
+- **Los datos** tienen dos partes, en ficheros aparte que la página junta al compilar. Para corregir un texto no hace falta volver a traer nada:
   - Lo que no cambia de un día para otro está escrito a mano en `datos/universo.json`: sector, país de la sede legal, año de salida a bolsa, sede, a qué se dedica, una frase de historia y las marcas por las que se la busca (Zara para Inditex).
   - Lo que sí cambia lo trae `npm run datos` de Yahoo Finance: el gráfico semanal de cinco años, la capitalización (acciones en circulación por precio, pasada a euros) y la rentabilidad por dividendo (lo repartido en el último año entre el precio).
   - Si un dato de Yahoo no sirve, se pone a mano en `datos/universo.json`: `acciones` (las de Berkshire, que tiene dos clases) o `dividendo` (el importe anual por acción).
@@ -61,7 +61,7 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 | `src/pages/index.astro`, `src/styles/stockdle.css` | El HTML y los estilos |
 | `datos/universo.json` | Las 128 empresas y sus datos escritos a mano |
 | `datos/calendario.json` | Qué empresa toca cada día |
-| `src/data/empresas.json` | Los datos que usa la página, generados por `npm run datos` |
+| `src/data/cifras.json` | Las cifras y el gráfico de cada empresa, generados por `npm run datos` |
 | `scripts/` | Traer los datos y ampliar el calendario |
 | `tests/` | Tests de las reglas y de los datos |
 | `docs/preview.png` | La captura de arriba, al doble de resolución: el juego a 640 px de ancho, abierto con un reto (`?d=15&r=gkxuP00`) y con dos intentos hechos. Hay que rehacerla así si cambia el diseño |
