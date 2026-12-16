@@ -57,6 +57,7 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 | `src/lib/juego.mjs` | Las reglas: casillas, pistas, calendario, reto y texto para compartir |
 | `src/lib/datos.mjs` | La conversión de lo que da Yahoo Finance en una empresa del juego |
 | `src/scripts/stockdle.mjs` | La página: partida, gráfico, resultado, estadísticas y calendario |
+| `src/textos/es.mjs` | Todo lo que el juego dice en pantalla, y cómo escribe cifras y fechas |
 | `src/pages/index.astro`, `src/styles/stockdle.css` | El HTML y los estilos |
 | `datos/universo.json` | Las 128 empresas y sus datos escritos a mano |
 | `datos/calendario.json` | Qué empresa toca cada día |
