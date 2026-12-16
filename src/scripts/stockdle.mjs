@@ -78,9 +78,15 @@ function cargaPartida(no) {
   dibujaGrafico(true);
 }
 
+/** El botón de idioma abre la misma partida que se está viendo: su día, si no es el de hoy, y su reto, si lo hay. */
+function enlazaIdioma(no) {
+  $('btn-idioma').search = reto?.no === no ? `?d=${no}&r=${reto.codigo}` : no === numeroDelDia() ? '' : `?d=${no}`;
+}
+
 /** Un día sin empresa: solo el aviso y, si no es hoy, la salida a la partida de hoy. */
 function sinPartida(no) {
   juego = null;
+  enlazaIdioma(no);
   ['challenge', 'play', 'board', 'chart-card', 'date-badge'].forEach((id) => { $(id).hidden = true; });
   $('date-label').textContent = '';
   $('end').className = 'cz-card cz-end';
@@ -155,6 +161,7 @@ function vigilaElDia() {
 function pintaFecha() {
   $('date-label').textContent = t.partida.dia(fechaDe(juego.no), juego.no, juego.no === numeroDelDia());
   $('date-badge').hidden = cuentaParaRacha();
+  enlazaIdioma(juego.no);
 }
 
 // ---------- Pintar ----------
@@ -279,11 +286,14 @@ function pintaReto() {
   $('challenge-close').onclick = () => { reto.cerrado = true; caja.hidden = true; };
 }
 
-/** `?d=<nº>&r=<código>`: se juega la partida de ese día y se dice cómo le fue a quien retó (el código lo cuenta todo, ver juego.mjs). */
+/** `?d=<nº>&r=<código>`: se juega la partida de ese día y se dice cómo le fue a quien retó (el código lo cuenta todo, ver juego.mjs).
+    Sin código, solo se abre ese día: es como llega el botón de idioma. */
 function leeReto() {
   const q = new URLSearchParams(location.search), no = Number(q.get('d')), codigo = q.get('r'), info = leeCodigoReto(codigo);
   /* Un día que no existe (o futuro, de un reloj adelantado) no es un reto. */
-  if (!info || !Number.isInteger(no) || no < 1 || no > numeroDelDia()) return null;
+  if (!Number.isInteger(no) || no < 1 || no > numeroDelDia()) return null;
+  if (codigo === null) return { no };
+  if (!info) return null;
   /* Tu propio enlace (o uno con tu misma cuadrícula, que da igual) abre su día, pero no es un reto: no hay nada que enseñarte. */
   const mia = resultados()[no];
   const propio = Boolean(mia?.done) && Array.isArray(mia.c) && codigoReto(mia.c, mia.won) === codigo;
@@ -522,8 +532,6 @@ export function arranca(textos, lista) {
     else if (e.key === 'Escape') cierraSugerencias();
   });
   document.addEventListener('click', (e) => { if (!$('guess-box').contains(e.target)) cierraSugerencias(); });
-  /* Cambiar de idioma no pierde el reto por el que se llegó. */
-  $('btn-idioma').href += location.search;
   $('btn-guess').onclick = () => prueba();
   $('btn-help').onclick = () => { $('help').hidden = false; };
   $('btn-help-close').onclick = () => { $('help').hidden = true; $('guess-input').focus(); };
@@ -545,11 +553,14 @@ export function arranca(textos, lista) {
     cargaPartida(juego.no);
     sacude(t.avisos.otraPestana);
   });
+  /* Al volver con «atrás», el navegador puede devolver la página tal como se dejó, con la partida vieja en memoria: se carga
+     la guardada, que en el otro idioma ha podido seguir, para no escribirle encima. */
+  addEventListener('pageshow', (e) => { if (e.persisted && juego) { cargaPartida(juego.no); vigilaElDia(); } });
   setInterval(vigilaElDia, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) vigilaElDia(); });
 
   const llega = leeReto();
-  if (llega && !llega.propio) reto = llega;
+  if (llega?.info && !llega.propio) reto = llega;
   cargaPartida(llega?.no ?? numeroDelDia());
   if (!reto && !store.get('seen', false)) {
     $('help').hidden = false;
