@@ -6,7 +6,7 @@ Un juego diario en la línea de Wordle: cada día hay una empresa cotizada ocult
 
 Se juega en [quique-such.github.io/stockdle](https://quique-such.github.io/stockdle/).
 
-![Stockdle a media partida](docs/preview.jpg)
+<img src="docs/preview.png" width="560" alt="Stockdle a media partida, con un reto recibido">
 
 ## Cómo se juega
 
@@ -61,6 +61,7 @@ Cada PR pasa los tests y compila, y cada push a `main` además publica el sitio 
 | `src/data/empresas.json` | Los datos que usa la página, generados por `npm run datos` |
 | `scripts/` | Traer los datos y ampliar el calendario |
 | `tests/` | Tests de las reglas y de los datos |
+| `docs/preview.png` | La captura de arriba, al doble de resolución: el juego a 640 px de ancho, abierto con un reto (`?d=15&r=gkxuP00`) y con dos intentos hechos. Hay que rehacerla así si cambia el diseño |
 
 ## Pendiente
 
