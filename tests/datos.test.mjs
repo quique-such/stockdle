@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PAISES, SECTORES, empresaDelDia, empresaValida, numeroDelDia } from '../src/lib/juego.mjs';
+import { PAISES, SECTORES, claves, empresaDelDia, empresaValida, normaliza, numeroDelDia } from '../src/lib/juego.mjs';
 import { amplia, separacion } from '../scripts/ampliar-calendario.mjs';
 import { ANOS, DIVIDENDO_MAXIMO, PUNTOS, anosEntre, accionesDe, dividendoAnual, empresaDesde, reduce, serieDe } from '../src/lib/datos.mjs';
 
@@ -28,8 +28,18 @@ test('cada empresa trae lo que pintan las casillas y el resultado', () => {
     assert.ok(e.div >= 0 && e.div <= DIVIDENDO_MAXIMO, `${e.ticker}: dividendo ${e.div}`);
     assert.ok(Number.isInteger(e.salida) && e.salida > 1800 && e.salida <= 2026, `${e.ticker}: salida`);
     assert.ok(e.historia.length > 40, `${e.ticker}: historia`);
-    assert.ok(Number.isInteger(e.empleados) && e.empleados > 0, `${e.ticker}: empleados (pista del intento 3)`);
-    assert.ok(typeof e.sede === 'string' && e.sede.length > 2, `${e.ticker}: sede (pista del intento 4)`);
+    assert.ok(typeof e.sede === 'string' && e.sede.length > 2, `${e.ticker}: sede (pista del intento 3)`);
+  }
+});
+
+test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', () => {
+  for (const e of empresas) {
+    assert.ok(typeof e.hace === 'string' && e.hace.length > 5 && e.hace.length <= 60, `${e.ticker}: «${e.hace}»`);
+    const k = claves(e), junto = normaliza(e.hace), palabras = e.hace.split(/[\s,]+/).map(normaliza);
+    /* Un nombre corto («Eni») solo cuenta como palabra suelta, y «banco» lo dice cualquiera. */
+    for (const n of [k.nombre, ...k.alias, ...k.palabras.filter((p) => p !== 'banco')]) {
+      assert.ok(!(n.length > 3 ? junto.includes(n) : palabras.includes(n)), `${e.ticker}: «${e.hace}» dice «${n}»`);
+    }
   }
 });
 
@@ -130,13 +140,13 @@ test('reduce: n puntos, el primero y el último incluidos, en base 1', () => {
 });
 
 test('una empresa: capitalización en euros, dividendo en % y lo escrito a mano tal cual', () => {
-  const u = { nombre: 'X', ticker: 'X', simbolo: 'X', sector: 'Tecnología', pais: 'US', salida: 2000, empleados: 10, sede: 'Austin', historia: 'h' };
+  const u = { nombre: 'X', ticker: 'X', simbolo: 'X', sector: 'Tecnología', pais: 'US', salida: 2000, sede: 'Austin', hace: 'cosas', historia: 'h' };
   const ahora = new Date('2026-12-15T00:00:00Z'), cambios = { EURUSD: 1.1, EURGBP: 0.8 };
   const g = grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 2]] });
   const ok = empresaDesde(u, g, series(['2026-07-31', 1.1e9]), cambios, ahora);
   assert.equal(ok.cap, 100, '1.100 millones de acciones a 100 $ son 100.000 millones de euros');
   assert.equal(ok.div, 2);
-  assert.deepEqual([ok.sector, ok.pais, ok.salida, ok.empleados, ok.sede, ok.historia], ['Tecnología', 'US', 2000, 10, 'Austin', 'h']);
+  assert.deepEqual([ok.sector, ok.pais, ok.salida, ok.sede, ok.hace, ok.historia], ['Tecnología', 'US', 2000, 'Austin', 'cosas', 'h']);
   assert.equal(ok.serie.length, PUNTOS);
   assert.deepEqual([ok.desde, ok.hasta], ['2021-12-20', '2026-12-14']);
   assert.equal(empresaDesde({ ...u, acciones: 2.2e9 }, g, null, cambios, ahora).cap, 200, 'las acciones a mano mandan');

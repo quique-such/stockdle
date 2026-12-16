@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EMOJI, MAX_INTENTOS, NOMBRE, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, filaDe, lectura, leeCodigoReto, pistas, plantilla,
+  EMOJI, MAX_INTENTOS, NOMBRE, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, filaDe, lectura, leeCodigoReto, pistas,
   enlaceReto, fechaDe, numeroDe, numeroDelDia, parecidas, resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../src/lib/juego.mjs';
 
@@ -124,22 +124,12 @@ test('el reto viaja en el enlace: el código cuenta la cuadrícula y si se acert
   for (const malo of [null, '', 'g', 'g0', 'x00', 'g0G', 'p0G', 'gZZ00', `g${'00'.repeat(7)}`, 'g00<b>', ['g00']]) assert.equal(leeCodigoReto(malo), null, String(malo));
 });
 
-test('pistas: año, empleados, sede e inicial; sin la que falta ni una sede que está en el nombre', () => {
-  const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, empleados: 47400, sede: 'Nueva York' });
-  assert.deepEqual(pistas(o).map(([a, , v]) => [a, v]), [[2, 1999], [3, 'unos 47.000'], [4, 'Nueva York'], [5, 'G']]);
-  assert.deepEqual(pistas({ ...o, empleados: undefined, sede: undefined }).map(([a]) => a), [2, 5], 'una empresa sin empleados ni sede');
-  assert.deepEqual(pistas({ ...o, empleados: '47400', sede: 123 }).map(([a]) => a), [2, 5], 'un dato con otra forma no rompe la página');
-  assert.deepEqual(pistas(e('SAN', { nombre: 'Banco Santander', salida: 1990, empleados: 185279, sede: 'Santander' })).map(([a]) => a), [2, 3, 5], '«Sede en: Santander» daría la respuesta');
-});
-
-test('los empleados, redondeados a dos cifras', () => {
-  assert.equal(plantilla(182), 'unos 180');
-  assert.equal(plantilla(4401), 'unos 4.400');
-  assert.equal(plantilla(47400), 'unos 47.000');
-  assert.equal(plantilla(156836), 'unos 160.000');
-  assert.equal(plantilla(2100000), 'unos 2,1 millones');
-  assert.equal(plantilla(1576000), 'unos 1,6 millones');
-  assert.equal(plantilla(999999), 'cerca de un millón');
+test('pistas: año, sede, a qué se dedica e inicial; sin la que falta ni una sede que está en el nombre', () => {
+  const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, sede: 'Nueva York', hace: 'banco de inversión' });
+  assert.deepEqual(pistas(o).map(([a, , v]) => [a, v]), [[2, 1999], [3, 'Nueva York'], [4, 'banco de inversión'], [5, 'G']]);
+  assert.deepEqual(pistas({ ...o, hace: undefined, sede: undefined }).map(([a]) => a), [2, 5], 'una empresa sin sede ni a qué se dedica');
+  assert.deepEqual(pistas({ ...o, hace: 47400, sede: 123 }).map(([a]) => a), [2, 5], 'un dato con otra forma no rompe la página');
+  assert.deepEqual(pistas(e('SAN', { nombre: 'Banco Santander', salida: 1990, sede: 'Santander', hace: 'banco' })).map(([a]) => a), [2, 4, 5], '«Sede en: Santander» daría la respuesta');
 });
 
 test('el buscador ignora tildes y mayúsculas, busca por ticker y no repite lo ya dicho', () => {

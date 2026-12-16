@@ -206,22 +206,13 @@ export const normaliza = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ
 /**
  * Las pistas de la oculta, `[intento tras el que sale, texto, valor]`. Sector
  * y país no: las casillas ya los dicen desde el primer intento; la bolsa
- * tampoco, que en Europa repite el país. Sale solo la que tiene valor: una
- * empresa sin empleados o sin sede no los enseña, y una sede que está en el
- * nombre («Sede en: Santander» para el Banco Santander) daría la respuesta.
+ * tampoco, que en Europa repite el país. Sale solo la que tiene valor, y la
+ * sede no sale si está en el nombre («Sede en: Santander» para el Banco
+ * Santander), que daría la respuesta.
  */
 export function pistas(o) {
   const sede = typeof o.sede === 'string' && o.sede && !normaliza(o.nombre).includes(normaliza(o.sede)) ? o.sede : null;
-  return [[2, 'Salió a bolsa en', o.salida], [3, 'Empleados', Number.isInteger(o.empleados) && o.empleados > 0 ? plantilla(o.empleados) : null], [4, 'Sede en', sede], [5, 'Empieza por', o.nombre[0]]].filter(([, , v]) => v);
-}
-
-/** «unos 47.000», «unos 2,1 millones»: dos cifras bastan para una pista, y el dato no es exacto. */
-export function plantilla(n) {
-  const cifras = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1), r = Math.round(n / cifras) * cifras;
-  if (r === 1e6) return 'cerca de un millón';
-  if (r > 1e6) return `unos ${(r / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 1 })} millones`;
-  /* A mano: «es-ES» no separa los miles de un número de cuatro cifras (4400). */
-  return `unos ${String(r).replace(/\B(?=(\d{3})+$)/g, '.')}`;
+  return [[2, 'Salió a bolsa en', o.salida], [3, 'Sede en', sede], [4, 'Qué hace', typeof o.hace === 'string' ? o.hace : null], [5, 'Empieza por', o.nombre[0]]].filter(([, , v]) => v);
 }
 
 /** Nombre, sus palabras largas, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
