@@ -1,7 +1,7 @@
 /**
  * Trae de Yahoo Finance lo que cambia de cada empresa del universo
- * (datos/universo.json) y escribe `src/data/empresas.json`, lo que va dentro
- * de la página.
+ * (datos/universo.json) y escribe `src/data/cifras.json`. Lo escrito a mano no
+ * pasa por aquí: la página lo lee del universo.
  *
  *   node scripts/traer-datos.mjs              # trae todo
  *   node scripts/traer-datos.mjs ITX SAN      # solo esas; el resto se queda como estaba
@@ -17,12 +17,11 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { PAR, cambioDe, empresaDesde } from '../src/lib/datos.mjs';
-import { empresaValida } from '../src/lib/juego.mjs';
+import { PAR, cambioDe, cifrasDe } from '../src/lib/datos.mjs';
 
 const YAHOO = 'https://query1.finance.yahoo.com';
 const UNIVERSO = new URL('../datos/universo.json', import.meta.url);
-const SALIDA = new URL('../src/data/empresas.json', import.meta.url);
+const SALIDA = new URL('../src/data/cifras.json', import.meta.url);
 const PAUSA = 400; // ms entre peticiones
 const FALLOS_SEGUIDOS = 5; // con tantas empresas seguidas sin datos, es Yahoo el que no contesta
 const DIAS_FRESCO = 30;
@@ -53,51 +52,50 @@ function acciones(simbolo) {
 async function principal() {
   if (process.argv.includes('--verificar')) return verifica();
   const { empresas: universo } = JSON.parse(await readFile(UNIVERSO, 'utf8'));
-  let anteriores = new Map();
-  try { anteriores = new Map(JSON.parse(await readFile(SALIDA, 'utf8')).empresas.map((e) => [e.ticker, e])); } catch (e) { if (e.code !== 'ENOENT') throw e; } // solo si aún no existe
+  let anteriores = {};
+  try { anteriores = JSON.parse(await readFile(SALIDA, 'utf8')).empresas; } catch (e) { if (e.code !== 'ENOENT') throw e; } // solo si aún no existe
 
   const cambios = {};
   for (const par of new Set(Object.values(PAR))) cambios[par] = cambioDe(await grafico(`${par}=X`));
 
   /* Con tickers en la línea de órdenes, solo se piden esos. */
   const solo = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-  const empresas = [], fallos = [], avisos = [];
+  const empresas = {}, fallos = [], avisos = [];
   let seguidos = 0;
   for (const u of universo) {
-    if (solo.length && !solo.includes(u.ticker) && anteriores.has(u.ticker)) { empresas.push(anteriores.get(u.ticker)); continue; }
+    const anterior = anteriores[u.simbolo];
+    if (solo.length && !solo.includes(u.ticker) && anterior) { empresas[u.simbolo] = anterior; continue; }
     try {
       const g = await grafico(u.simbolo);
-      const e = empresaDesde(u, g, u.acciones ? null : await acciones(u.simbolo), cambios, new Date(), (a) => avisos.push(a));
-      empresas.push(e);
-      console.log(`  ${u.simbolo.padEnd(10)} ${String(e.cap).padStart(7)} mM€  ${e.div.toFixed(2).padStart(5)} %  ${e.desde} a ${e.hasta}`);
+      const c = cifrasDe(u, g, u.acciones ? null : await acciones(u.simbolo), cambios, new Date(), (a) => avisos.push(a));
+      empresas[u.simbolo] = c;
+      console.log(`  ${u.simbolo.padEnd(10)} ${String(c.cap).padStart(7)} mM€  ${c.div.toFixed(2).padStart(5)} %  ${c.desde} a ${c.hasta}`);
       seguidos = 0;
     } catch (e) {
       if (++seguidos >= FALLOS_SEGUIDOS) throw new Error(`${FALLOS_SEGUIDOS} empresas seguidas sin datos (la última: ${e.message}). No se escribe nada`);
-      const anterior = anteriores.get(u.ticker);
       fallos.push(`${e.message}${anterior ? ' (se queda con los datos anteriores)' : ''}`);
-      if (anterior) empresas.push(anterior);
+      if (anterior) empresas[u.simbolo] = anterior;
     }
   }
   avisos.forEach((a) => console.warn(`  ! ${a}`));
   /* En GitHub, también en la página de la ejecución. Juntos, porque solo enseña diez por paso. */
   if (process.env.GITHUB_ACTIONS && avisos.length) console.log(`::warning title=Dividendos por revisar::${avisos.join('%0A')}`);
   fallos.forEach((f) => console.error(`  ✗ ${f}`));
-  if (empresas.length < universo.length) throw new Error(`faltan ${universo.length - empresas.length} empresas y no hay datos anteriores de ellas`);
-  const rotas = empresas.filter((e) => !empresaValida(e)).map((e) => e.ticker);
-  if (rotas.length) throw new Error(`empresas con datos que la página no puede pintar: ${rotas.join(', ')}`);
+  const faltan = universo.filter((u) => !empresas[u.simbolo]).map((u) => u.ticker);
+  if (faltan.length) throw new Error(`no hay datos, ni anteriores, de ${faltan.join(', ')}`);
 
   const salida = { generado: new Date().toISOString(), fuente: 'Yahoo Finance', cambios, empresas };
   await writeFile(SALIDA, `${JSON.stringify(salida)}\n`, 'utf8');
-  console.log(`\n${empresas.length} empresas en src/data/empresas.json (${Math.round(JSON.stringify(salida).length / 1024)} KB), ${fallos.length} con los datos anteriores`);
+  console.log(`\n${universo.length} empresas en src/data/cifras.json (${Math.round(JSON.stringify(salida).length / 1024)} KB), ${fallos.length} con los datos anteriores`);
   frescura(empresas);
   if (fallos.length) process.exitCode = 1; // lo bueno ya está escrito, pero hay algo que mirar
 }
 
 /** El «hoy» de cada gráfico es su último cierre. Dice cuál es el más viejo y devuelve si pasa de un mes. */
 function frescura(empresas) {
-  const vieja = empresas.reduce((a, e) => (e.hasta < a.hasta ? e : a));
+  const [simbolo, vieja] = Object.entries(empresas).reduce((a, e) => (e[1].hasta < a[1].hasta ? e : a));
   const dias = Math.floor((Date.now() - Date.parse(vieja.hasta)) / 864e5);
-  console.log(`El gráfico más viejo es el de ${vieja.nombre}: acaba el ${vieja.hasta}, hace ${dias} días`);
+  console.log(`El gráfico más viejo es el de ${simbolo}: acaba el ${vieja.hasta}, hace ${dias} días`);
   return dias > DIAS_FRESCO;
 }
 

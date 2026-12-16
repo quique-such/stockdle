@@ -7,16 +7,18 @@
  * navegador. Todo lo que se lee está en src/textos/.
  */
 import Shell from '../layouts/Shell.astro';
-import DATOS from '../data/empresas.json';
+import CIFRAS from '../data/cifras.json';
+import UNIVERSO from '../../datos/universo.json';
 import t from '../textos/es.mjs';
-import { NOMBRE, compara, etiquetaCasilla, lectura } from '../lib/juego.mjs';
+import { NOMBRE, compara, etiquetaCasilla, juntaEmpresas, lectura } from '../lib/juego.mjs';
 
+const empresas = juntaEmpresas(UNIVERSO, CIFRAS);
 /* El ejemplo de la ayuda se calcula con los datos de verdad: si cambian, cambia con ellos. */
-const ejemplo = { dicha: DATOS.empresas.find((e) => e.ticker === 'ITX')!, oculta: DATOS.empresas.find((e) => e.ticker === 'TEF')! };
+const ejemplo = { dicha: empresas.find((e) => e.ticker === 'ITX')!, oculta: empresas.find((e) => e.ticker === 'TEF')! };
 const resultado = compara(ejemplo.dicha, ejemplo.oculta);
 const casillas = resultado.map((r, k) => ({ r, titulo: etiquetaCasilla(k, r, t) }));
 /* El último cierre de los datos: se actualizan cada semana, no a diario. */
-const cierre = new Date(DATOS.empresas.map((e) => e.hasta).sort().at(-1)!);
+const cierre = new Date(empresas.map((e) => e.hasta).sort().at(-1)!);
 const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 ---
 
@@ -58,7 +60,7 @@ const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</
         <button class="cz-btn" id="cz-btn-guess" type="button">{t.partida.probar}</button>
         <div class="cz-sugg" id="cz-sugg" role="listbox" aria-label={t.partida.sugerencias} hidden></div>
       </div>
-      <span class="cz-universe">{t.partida.universo(DATOS.empresas.length)}</span>
+      <span class="cz-universe">{t.partida.universo(empresas.length)}</span>
       <div class="cz-msg" id="cz-msg" aria-live="polite"></div>
     </section>
 
@@ -75,7 +77,7 @@ const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</
 
     <footer class="cz-pie">
       <p set:html={t.pagina.autoria} />
-      <p>{t.pagina.datos(DATOS.fuente, cierre)}</p>
+      <p>{t.pagina.datos(CIFRAS.fuente, cierre)}</p>
     </footer>
 
     <div class="cz-overlay" id="cz-help" hidden>

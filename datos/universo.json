@@ -1,7 +1,7 @@
 {
  "_leeme": [
   "El universo del juego, escrito a mano: qué empresas entran y lo que no cambia de un día para otro (sector, país de la sede legal, año de salida a bolsa, ciudad de la sede, a qué se dedica y una frase de historia).",
-  "«simbolo» es el de Yahoo Finance. scripts/traer-datos.mjs le añade lo que sí cambia (gráfico de cinco años, capitalización y dividendo) y escribe src/data/empresas.json.",
+  "«simbolo» es el de Yahoo Finance. scripts/traer-datos.mjs le añade lo que sí cambia (gráfico de cinco años, capitalización y dividendo) y escribe src/data/cifras.json; la página junta los dos.",
   "«hace» es la pista tras el cuarto fallo: sin el nombre ni los «alias» de la empresa, en 60 letras como mucho. Otra marca suya sí vale (Esso para ExxonMobil): a esas alturas la pista tiene que ayudar.",
   "«alias» (opcional): marcas u otros nombres por los que la gente busca la empresa (Zara para Inditex).",
   "«acciones» (opcional): el número de acciones en circulación, a mano, para las empresas en las que el dato de Yahoo no sirve (varias clases de acciones).",
