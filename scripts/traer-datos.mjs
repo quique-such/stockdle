@@ -16,7 +16,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { PAR, cambioDe, empresaDesde } from '../src/lib/datos.mjs';
+import { DIAS_SIN_COTIZAR, PAR, cambioDe, empresaDesde } from '../src/lib/datos.mjs';
 import { empresaValida } from '../src/lib/juego.mjs';
 
 const YAHOO = 'https://query1.finance.yahoo.com';
@@ -24,7 +24,6 @@ const UNIVERSO = new URL('../datos/universo.json', import.meta.url);
 const SALIDA = new URL('../src/data/empresas.json', import.meta.url);
 const PAUSA = 400; // ms entre peticiones
 const FALLOS_SEGUIDOS = 5; // con tantas empresas seguidas sin datos, es Yahoo el que no contesta
-const DIAS_FRESCO = 30;
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Pide con reintentos y cada vez más espera: Yahoo contesta 429 si se le pide seguido. Un 404 no se reintenta: volverá a ser un 404. */
@@ -89,17 +88,17 @@ async function principal() {
   frescura(empresas);
 }
 
-/** El «hoy» de cada gráfico es su último cierre. Dice cuál es el más viejo y devuelve si pasa de un mes. */
+/** El «hoy» de cada gráfico es su último cierre. Dice cuál es el más viejo y devuelve si se ha quedado atrás. */
 function frescura(empresas) {
   const vieja = empresas.reduce((a, e) => (e.hasta < a.hasta ? e : a));
   const dias = Math.floor((Date.now() - Date.parse(vieja.hasta)) / 864e5);
   console.log(`El gráfico más viejo es el de ${vieja.nombre}: acaba el ${vieja.hasta}, hace ${dias} días`);
-  return dias > DIAS_FRESCO;
+  return dias > DIAS_SIN_COTIZAR;
 }
 
 async function verifica() {
   if (frescura(JSON.parse(await readFile(SALIDA, 'utf8')).empresas)) {
-    console.error(`Tiene más de ${DIAS_FRESCO} días. Corre \`npm run datos\`.`);
+    console.error(`Tiene más de ${DIAS_SIN_COTIZAR} días. Corre \`npm run datos\`.`);
     process.exit(1);
   }
 }

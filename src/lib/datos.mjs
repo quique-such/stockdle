@@ -24,7 +24,7 @@ const MINIMO_SEMANAS = 240;
  * de su semana, y la semana en curso a veces tarda en llegar: son los 7 días
  * de esa semana y 10 de margen.
  */
-const DIAS_SIN_COTIZAR = 17;
+export const DIAS_SIN_COTIZAR = 17;
 
 /** Por encima de esto, la rentabilidad por dividendo es casi seguro un dato roto. */
 export const DIVIDENDO_MAXIMO = 20;

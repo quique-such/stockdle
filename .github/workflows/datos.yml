@@ -9,10 +9,9 @@ on:
     - cron: '17 5 * * 6' # en UTC
   workflow_dispatch:
 
-permissions:
-  contents: write # subir el commit
-  actions: write # lanzar la publicación
+permissions: {}
 
+# Si se lanza a mano a la vez que la del sábado, una espera a la otra.
 concurrency:
   group: datos
 
@@ -20,7 +19,10 @@ jobs:
   actualizar:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    permissions:
+      contents: write # subir el commit
+    outputs:
+      commit: ${{ steps.subir.outputs.commit }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -30,23 +32,33 @@ jobs:
       # Si Yahoo no contesta, los datos se quedan como estaban y el calendario se sube igual.
       - id: datos
         continue-on-error: true
+        timeout-minutes: 30
         run: npm run datos
       - run: npm test
-      - name: Subir los cambios y publicar
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - id: subir
+        name: Subir los cambios
         run: |
-          git add datos/calendario.json src/data/empresas.json
-          if git diff --cached --quiet; then echo 'Nada que subir'; exit 0; fi
           git config user.name 'Enrique Such Andreu'
           git config user.email '275764182+quique-such@users.noreply.github.com'
-          git commit -m 'Actualiza los datos de la semana'
-          git pull --rebase origin main
-          git push origin HEAD:main
-          # Un push hecho con este token no lanza otros workflows: hay que pedirlo.
-          gh workflow run publicar.yml --ref main
+          git commit -am 'Actualiza los datos de la semana'
+          git pull --rebase
+          git push
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # Al final, para que la ejecución salga en rojo y GitHub avise por correo.
       - name: Avisar si los datos no están al día
         run: |
           npm run datos:verificar
           test '${{ steps.datos.outcome }}' = 'success'
+
+  # Aquí mismo, y no con el push: uno hecho desde un workflow no lanza otros, y así
+  # un fallo al publicar también se avisa. Publica lo que se haya subido, aunque falten datos.
+  publicar:
+    needs: actualizar
+    if: ${{ !cancelled() && needs.actualizar.outputs.commit }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publicar.yml
+    with:
+      commit: ${{ needs.actualizar.outputs.commit }}
