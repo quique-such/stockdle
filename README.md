@@ -57,9 +57,11 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 | `src/lib/juego.mjs` | Las reglas: casillas, pistas, calendario, reto y texto para compartir |
 | `src/lib/datos.mjs` | La conversión de lo que da Yahoo Finance en una empresa del juego |
 | `src/scripts/stockdle.mjs` | La página: partida, gráfico, resultado, estadísticas y calendario |
-| `src/textos/es.mjs` | Todo lo que el juego dice en pantalla, y cómo escribe cifras y fechas |
-| `src/pages/index.astro`, `src/styles/stockdle.css` | El HTML y los estilos |
+| `src/textos/es.mjs`, `src/textos/en.mjs` | Todo lo que el juego dice en pantalla en cada idioma, y cómo escribe cifras y fechas |
+| `src/components/Juego.astro`, `src/styles/stockdle.css` | El HTML y los estilos |
+| `src/pages/` | Una página por idioma: la portada, en español, y `/en/` |
 | `datos/universo.json` | Las 128 empresas y sus datos escritos a mano |
+| `datos/ingles.json` | Las sedes y a qué se dedica cada empresa, en inglés |
 | `datos/calendario.json` | Qué empresa toca cada día |
 | `src/data/cifras.json` | Las cifras y el gráfico de cada empresa, generados por `npm run datos` |
 | `scripts/` | Traer los datos y ampliar el calendario |
@@ -68,6 +70,7 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 
 ## Pendiente
 
+- La versión en inglés (`/en/`) está a medias y sin enlazar: faltan las frases de historia y el botón para cambiar de idioma.
 - Las frases de historia y de a qué se dedica cada empresa, los años de salida a bolsa y las sedes están sin revisar una a una.
 - A Heineken le falta en Yahoo el dividendo de abril de 2026 y su rentabilidad sale baja. El script avisa además de las empresas que han hecho más o menos pagos que el año anterior (once en la última actualización): hay que comprobar una a una si es real o un fallo del dato.
 - No hay forma de retirar una empresa que ya ha salido en el calendario.

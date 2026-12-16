@@ -290,10 +290,17 @@ export function parecidas(q, empresas) {
  * ficheros aparte para que un texto corregido llegue a la página sin volver a
  * pedir nada. Las cifras van por `simbolo` y no por ticker: si otra empresa
  * ocupa un ticker, no hereda el gráfico de la anterior.
+ *
+ * `traduccion` (datos/ingles.json) cambia la sede y a qué se dedica. La
+ * historia aún no está traducida: en otro idioma va vacía.
  */
-export const juntaEmpresas = (universo, cifras) => universo.empresas.map(
+export const juntaEmpresas = (universo, cifras, traduccion) => universo.empresas.map(
   /* Lo que solo sirve para traer los datos se queda fuera. */
-  ({ simbolo, acciones, dividendo, ...escrito }) => ({ ...escrito, ...cifras.empresas[simbolo] }),
+  ({ simbolo, acciones, dividendo, ...escrito }) => ({
+    ...escrito,
+    ...cifras.empresas[simbolo],
+    ...(traduccion && { sede: traduccion.sedes[escrito.sede] ?? escrito.sede, hace: traduccion.hace[escrito.ticker], historia: '' }),
+  }),
 );
 
 /** ¿Sirven estas cifras para las casillas y el gráfico? */

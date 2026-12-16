@@ -12,7 +12,8 @@ import { ANOS, DIVIDENDO_MAXIMO, PUNTOS, anosEntre, accionesDe, cifrasDe, divide
 
 const lee = (r) => JSON.parse(readFileSync(new URL(`../${r}`, import.meta.url), 'utf8'));
 const UNIVERSO = lee('datos/universo.json'), CIFRAS = lee('src/data/cifras.json');
-const empresas = juntaEmpresas(UNIVERSO, CIFRAS);
+const INGLES = lee('datos/ingles.json');
+const empresas = juntaEmpresas(UNIVERSO, CIFRAS), enIngles = juntaEmpresas(UNIVERSO, CIFRAS, INGLES);
 
 test('cada empresa del universo tiene sus cifras, y no sobra ninguna (si falla: npm run datos)', () => {
   assert.deepEqual(Object.keys(CIFRAS.empresas).sort(), UNIVERSO.empresas.map((u) => u.simbolo).sort());
@@ -33,13 +34,21 @@ test('cada empresa trae lo que pintan las casillas y el resultado', () => {
 });
 
 test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', () => {
-  for (const e of empresas) {
+  for (const e of [...empresas, ...enIngles]) {
     assert.ok(typeof e.hace === 'string' && e.hace.length > 5 && e.hace.length <= 60, `${e.ticker}: «${e.hace}»`);
     const k = claves(e), hace = normaliza(e.hace);
     /* «banco» lo dice cualquiera. */
     const dicho = [k.nombre, ...k.alias, ...k.palabras].filter((n) => n !== 'banco' && hace.includes(n));
     assert.deepEqual(dicho, [], `${e.ticker}: «${e.hace}»`);
   }
+});
+
+test('la traducción al inglés es de las empresas y las sedes que hay', () => {
+  assert.deepEqual(Object.keys(INGLES.hace), empresas.map((e) => e.ticker));
+  const sedes = new Set(empresas.map((e) => e.sede));
+  assert.deepEqual(Object.keys(INGLES.sedes).filter((s) => !sedes.has(s)), [], 'sedes que ya no salen');
+  assert.equal(enIngles.find((e) => e.ticker === 'ULVR').sede, 'London');
+  assert.equal(enIngles.find((e) => e.ticker === 'ITX').sede, 'Arteixo', 'la que se escribe igual no hace falta apuntarla');
 });
 
 test('cada gráfico tiene sus puntos, en base 1 y con cinco años de historia', () => {

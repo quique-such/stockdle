@@ -1,13 +1,13 @@
 /**
- * Todo lo que el juego dice en español: la página (src/pages/index.astro), la
+ * Todo lo que el juego dice en español: la página (src/components/Juego.astro), la
  * partida (src/scripts/stockdle.mjs) y el texto que se comparte
  * (src/lib/juego.mjs). Las frases van enteras, con sus huecos como parámetros,
  * para que otro idioma pueda ordenarlas a su manera. Solo las etiquetas que van
  * delante de un valor («Intento», «Sede en», «Siguiente empresa en») se pintan
  * siempre en ese orden.
  *
- * No están aquí los nombres de sector ni lo escrito a mano de cada empresa
- * (sede, a qué se dedica, historia): son datos, de datos/universo.json.
+ * No está aquí lo escrito a mano de cada empresa (sede, a qué se dedica,
+ * historia): son datos, de datos/universo.json.
  *
  * Muchos se pintan sin escapar: solo los marcados con «HTML» llevan etiquetas
  * de HTML, y los demás van sin «<», «&» ni comillas dobles.
@@ -19,6 +19,11 @@ const numero = (v, opciones) => v.toLocaleString(LOCALE, opciones);
 const fecha = (d, opciones) => d.toLocaleDateString(LOCALE, { timeZone: 'UTC', ...opciones });
 
 export default {
+  idioma: 'es',
+  locale: LOCALE,
+  /** Dónde está su página, desde la raíz del sitio. */
+  ruta: '',
+
   pagina: {
     titulo: `${NOMBRE}, adivina la empresa por su gráfico`,
     descripcion: 'Cada día, una empresa cotizada oculta y su gráfico de cinco años. Tienes seis intentos para adivinarla. Juega y reta a tus amigos.',
@@ -36,6 +41,9 @@ export default {
     ES: 'España', US: 'Estados Unidos', FR: 'Francia', DE: 'Alemania', NL: 'Países Bajos', CH: 'Suiza', DK: 'Dinamarca',
     GB: 'Reino Unido', IT: 'Italia', SE: 'Suecia', LU: 'Luxemburgo', BE: 'Bélgica', PT: 'Portugal',
   },
+
+  /** El nombre de un sector: en las reglas y en los datos van en español. */
+  sector: (s) => s,
 
   /** Las cuatro casillas, en el orden de `compara`: su nombre, entero y corto, y lo que dice cada resultado. */
   casillas: [
