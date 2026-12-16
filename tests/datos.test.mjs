@@ -12,7 +12,8 @@ import { ANOS, DIVIDENDO_MAXIMO, PUNTOS, anosEntre, accionesDe, cifrasDe, divide
 
 const lee = (r) => JSON.parse(readFileSync(new URL(`../${r}`, import.meta.url), 'utf8'));
 const UNIVERSO = lee('datos/universo.json'), CIFRAS = lee('src/data/cifras.json');
-const empresas = juntaEmpresas(UNIVERSO, CIFRAS);
+const INGLES = lee('datos/ingles.json');
+const empresas = juntaEmpresas(UNIVERSO, CIFRAS), enIngles = juntaEmpresas(UNIVERSO, CIFRAS, INGLES);
 
 test('cada empresa del universo tiene sus cifras, y no sobra ninguna (si falla: npm run datos)', () => {
   assert.deepEqual(Object.keys(CIFRAS.empresas).sort(), UNIVERSO.empresas.map((u) => u.simbolo).sort());
@@ -33,13 +34,19 @@ test('cada empresa trae lo que pintan las casillas y el resultado', () => {
 });
 
 test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', () => {
-  for (const e of empresas) {
+  for (const e of [...empresas, ...enIngles]) {
     assert.ok(typeof e.hace === 'string' && e.hace.length > 5 && e.hace.length <= 60, `${e.ticker}: «${e.hace}»`);
     const k = claves(e), hace = normaliza(e.hace);
     /* «banco» lo dice cualquiera. */
     const dicho = [k.nombre, ...k.alias, ...k.palabras].filter((n) => n !== 'banco' && hace.includes(n));
     assert.deepEqual(dicho, [], `${e.ticker}: «${e.hace}»`);
   }
+});
+
+test('la traducción al inglés tiene todas las empresas y todas las sedes, y ninguna de más', () => {
+  assert.deepEqual(Object.keys(INGLES.empresas).sort(), UNIVERSO.empresas.map((u) => u.simbolo).sort());
+  assert.deepEqual(Object.keys(INGLES.sedes).sort(), [...new Set(empresas.map((e) => e.sede))].sort());
+  assert.equal(enIngles.find((e) => e.ticker === 'ULVR').sede, 'London');
 });
 
 test('cada gráfico tiene sus puntos, en base 1 y con cinco años de historia', () => {
@@ -181,7 +188,10 @@ test('una empresa junta lo escrito a mano con las cifras de su símbolo', () => 
   const cifras = { empresas: { 'SAN.MC': { cap: 100, div: 2 } } };
   const u = { nombre: 'Banco Santander', ticker: 'SAN', simbolo: 'SAN.MC', hace: 'banco', acciones: 5, dividendo: 1 };
   assert.deepEqual(juntaEmpresas({ empresas: [u] }, cifras), [{ nombre: 'Banco Santander', ticker: 'SAN', hace: 'banco', cap: 100, div: 2 }], 'sin lo que solo sirve para traer los datos');
-  assert.equal(juntaEmpresas({ empresas: [{ ...u, nombre: 'Sanofi', simbolo: 'SAN.PA' }] }, cifras)[0].cap, undefined, 'otra empresa con el mismo ticker no hereda las de la anterior');
+  const ingles = { sedes: {}, empresas: { 'SAN.MC': { hace: 'bank' } } };
+  assert.equal(juntaEmpresas({ empresas: [u] }, cifras, ingles)[0].hace, 'bank');
+  const [sanofi] = juntaEmpresas({ empresas: [{ ...u, nombre: 'Sanofi', simbolo: 'SAN.PA', hace: 'vacunas' }] }, cifras, ingles);
+  assert.deepEqual([sanofi.cap, sanofi.hace], [undefined, 'vacunas'], 'otra empresa con el mismo ticker no hereda las de la anterior, ni su traducción');
 });
 
 test('empresaValida: lo que se pinta en la página tiene forma conocida', () => {

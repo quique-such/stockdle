@@ -1,17 +1,18 @@
 ---
 /** La página: lo justo de <head> y, en el <body>, el juego. */
 import '../styles/stockdle.css';
+import type es from '../textos/es.mjs';
 
 interface Props {
-  title: string;
-  description: string;
+  t: typeof es;
 }
-const { title, description } = Astro.props;
+const { t } = Astro.props;
+const { titulo: title, descripcion: description } = t.pagina;
 /* Sin query: `?d=` y `?r=` son del reto y no deben partir la indexación. */
 const canonica = new URL(Astro.url.pathname, Astro.site).href;
 ---
 
-<html lang="es">
+<html lang={t.idioma}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -27,7 +28,7 @@ const canonica = new URL(Astro.url.pathname, Astro.site).href;
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonica} />
-    <meta property="og:locale" content="es_ES" />
+    <meta property="og:locale" content={t.locale.replace('-', '_')} />
     <meta name="twitter:card" content="summary" />
   </head>
   <body>

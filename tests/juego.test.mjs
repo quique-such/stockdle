@@ -3,10 +3,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import {
-  EMOJI, MAX_INTENTOS, NOMBRE, PAISES, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, etiquetaCasilla, filaDe, lectura, leeCodigoReto, pistas,
+  EMOJI, MAX_INTENTOS, NOMBRE, PAISES, SECTORES, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, etiquetaCasilla, filaDe, lectura, leeCodigoReto, pistas,
   enlaceReto, fechaDe, numeroDe, numeroDelDia, parecidas, resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../src/lib/juego.mjs';
+import en from '../src/textos/en.mjs';
 import es from '../src/textos/es.mjs';
 
 const e = (ticker, extra = {}) => ({ nombre: ticker, ticker, sector: 'Finanzas', pais: 'ES', cap: 100, div: 3, ...extra });
@@ -176,6 +178,24 @@ test('los textos nombran los países y todo lo que puede salir en las casillas',
   assert.deepEqual(es.ayuda.leyenda.map((c) => Object.keys(c.filas).sort()), resultados, 'y la leyenda de la ayuda los explica todos');
   assert.equal(etiquetaCasilla(2, 'upNear', es), 'Capitalización: la oculta es algo más grande');
   assert.equal(es.final.aciertos.length, MAX_INTENTOS);
+});
+
+test('el inglés tiene los mismos textos que el español, y ninguno se queda sin traducir', () => {
+  const hojas = (x, ruta = '') => Object.entries(x).flatMap(([k, v]) => (typeof v === 'object' ? hojas(v, `${ruta}${k}.`) : [[ruta + k, v]]));
+  const a = hojas(es), b = hojas(en), tipos = (h) => h.map(([ruta, v]) => [ruta, typeof v]);
+  assert.deepEqual(tipos(b), tipos(a), 'también en el mismo orden, que es en el que se pinta la leyenda de la ayuda');
+  assert.deepEqual(a.filter(([, v], i) => typeof v === 'string' && v === b[i][1]).map(([ruta]) => ruta),
+    ['paises.PT', 'casillas.0.nombre', 'casillas.0.corto', 'ayuda.leyenda.0.titulo', 'calendario.semana.5'], 'los que se escriben igual en los dos');
+  for (const s of SECTORES) assert.equal(typeof en.sector(s), 'string', s);
+  for (const t of [es, en]) assert.ok(existsSync(new URL(`../src/pages/${t.ruta}index.astro`, import.meta.url)), `los retos llevan a una página que existe: /${t.ruta}`);
+});
+
+test('las cifras y las fechas, escritas en inglés', () => {
+  assert.deepEqual([1234.5, 181.7, 3.25].map(en.capitalizacion), ['€1.2 trillion', '€182 billion', '€3.3 billion']);
+  assert.equal(en.dividendo(3), '3.0%');
+  assert.equal(en.partida.dia(fechaDe(1), 1, true), 'Today, Tuesday, December 1 (#1)');
+  assert.deepEqual([1, 3].map(en.reto.gano), ['Your challenger got it in 1 guess. Can you?', 'Your challenger got it in 3 guesses. Can you?']);
+  assert.equal(textoCompartir({ no: 19, filas: ['vvvv'], gano: true, racha: 3, url: 'https://ejemplo.dev/stockdle/en/' }, en), `${NOMBRE} #19  1/6, 3-day streak\n🟩🟩🟩🟩\nCan you guess the company from its stock chart?\nejemplo.dev/stockdle/en/?d=19&r=g00`);
 });
 
 test('las cifras y las fechas, escritas en español', () => {

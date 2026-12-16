@@ -1,0 +1,13 @@
+---
+/** El juego en inglés, en /en/: la misma empresa cada día, y la racha y las partidas, compartidas con el español. */
+import Juego from '../../components/Juego.astro';
+import { t, empresas } from '../../idiomas/en.mjs';
+---
+
+<Juego t={t} empresas={empresas}>
+  <script>
+    import { t, empresas } from '../../idiomas/en.mjs';
+    import { arranca } from '../../scripts/stockdle.mjs';
+    arranca(t, empresas);
+  </script>
+</Juego>

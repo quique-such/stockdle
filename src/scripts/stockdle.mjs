@@ -10,19 +10,16 @@
  */
 import {
   EPOCH_UTC, MAX_INTENTOS, PAISES,
-  apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, juntaEmpresas, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, parecidas, pistas,
+  apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, parecidas, pistas,
   resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
-import t from '../textos/es.mjs';
-import CIFRAS from '../data/cifras.json';
-import UNIVERSO from '../../datos/universo.json';
 import CALENDARIO from '../../datos/calendario.json';
 
-/** Las empresas del juego: van dentro del código de la página. */
-const empresas = juntaEmpresas(UNIVERSO, CIFRAS);
+/** Los textos y las empresas, en el idioma de la página: los pone `arranca`. */
+let t, empresas;
 
-/** Dónde se juega: la dirección que llevan los retos. Vale para cualquier dominio en el que se publique. */
-const URL_JUEGO = new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/`, location.origin).href;
+/** Dónde se juega en este idioma: la dirección que llevan los retos. Vale para cualquier dominio en el que se publique. */
+const urlJuego = () => new URL(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/${t.ruta}`, location.origin).href;
 
 // ---------- Utilidades ----------
 const $ = (id) => document.getElementById(`cz-${id}`);
@@ -46,7 +43,7 @@ let juego = null;
 let reto = null;
 
 /** Para un día pasado. */
-const BOTON_HOY = `<button class="cz-link" id="cz-btn-today" type="button">${t.partida.jugarHoy}</button>`;
+const botonHoy = () => `<button class="cz-link" id="cz-btn-today" type="button">${t.partida.jugarHoy}</button>`;
 function enlazaBotonHoy() {
   const boton = $('btn-today');
   if (boton) boton.onclick = () => { cargaPartida(numeroDelDia()); scrollTo({ top: 0 }); };
@@ -86,7 +83,7 @@ function sinPartida(no) {
   ['challenge', 'play', 'board', 'chart-card', 'date-badge'].forEach((id) => { $(id).hidden = true; });
   $('date-label').textContent = '';
   $('end').className = 'cz-card cz-end';
-  $('end').innerHTML = `<p class="cz-story">${t.partida.sinEmpresa}</p>${no === numeroDelDia() ? '' : `<div class="cz-next">${BOTON_HOY}</div>`}`;
+  $('end').innerHTML = `<p class="cz-story">${t.partida.sinEmpresa}</p>${no === numeroDelDia() ? '' : `<div class="cz-next">${botonHoy()}</div>`}`;
   $('end').hidden = false;
   enlazaBotonHoy();
 }
@@ -207,7 +204,7 @@ function stats() {
 }
 
 function compartir() {
-  return textoCompartir({ no: juego.no, filas: juego.filas, gano: juego.won, racha: stats().streak, hoy: cuentaParaRacha(), url: URL_JUEGO }, t);
+  return textoCompartir({ no: juego.no, filas: juego.filas, gano: juego.won, racha: stats().streak, hoy: cuentaParaRacha(), url: urlJuego() }, t);
 }
 
 let cuentaAtras = null, esperaCopiado;
@@ -219,9 +216,9 @@ function pintaFinal() {
   $('end').innerHTML = `
     <div class="cz-verdict">${juego.won ? t.final.aciertos[n - 1] : t.final.fallo}</div>
     <div class="cz-answer">${esc(o.nombre)} <span>${o.ticker === o.nombre ? '' : `${esc(o.ticker)} `}${bandera(o)} ${t.paises[o.pais]}</span></div>
-    <p class="cz-story">${esc(o.historia)}</p>
+    ${o.historia ? `<p class="cz-story">${esc(o.historia)}</p>` : ''}
     <div class="cz-facts">
-      <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[0].nombre}</div><div class="cz-v">${esc(o.sector)}</div></div>
+      <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[0].nombre}</div><div class="cz-v">${esc(t.sector(o.sector))}</div></div>
       <div class="cz-fact"><div class="cz-eyebrow">${t.final.salida}</div><div class="cz-v cz-num">${esc(o.salida)}</div></div>
       <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[2].nombre}</div><div class="cz-v cz-num">${t.capitalizacion(o.cap)}</div></div>
       <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[3].nombre}</div><div class="cz-v cz-num">${t.dividendo(o.div)}</div></div>
@@ -234,12 +231,12 @@ function pintaFinal() {
       <span class="cz-copiado" id="cz-copiado" role="status"></span>
     </div>
     <label class="cz-manual" id="cz-manual" hidden>${t.final.copiaTu}<input type="text" readonly></label>
-    <div class="cz-next">${juego.no < numeroDelDia() ? BOTON_HOY : `${t.final.siguiente} <b class="cz-num" id="cz-countdown">--:--:--</b>`}</div>`;
+    <div class="cz-next">${juego.no < numeroDelDia() ? botonHoy() : `${t.final.siguiente} <b class="cz-num" id="cz-countdown">--:--:--</b>`}</div>`;
   /* El enlace solo: la frase y la cuadrícula van con WhatsApp. WhatsApp, por
      api.whatsapp.com y no por wa.me: al redirigir, wa.me cambia cada emoji
      por «�» (comprobado el 22-10-2026). */
   $('btn-link').onclick = async () => {
-    const url = enlaceReto({ url: URL_JUEGO, no: juego.no, codigo: codigoReto(juego.filas, juego.won) });
+    const url = enlaceReto({ url: urlJuego(), no: juego.no, codigo: codigoReto(juego.filas, juego.won) });
     try {
       await navigator.clipboard.writeText(url);
       /* El texto se escribe al copiar (y no solo se enseña): así lo lee el lector de pantalla, también al copiar dos veces seguidas. */
@@ -334,7 +331,7 @@ function pintaSugerencias(marca = -1, m = sugerencias()) {
   caja.hidden = m.length === 0;
   $('guess-input').setAttribute('aria-expanded', String(!caja.hidden));
   caja.classList.toggle('cz-up', $('guess-input').getBoundingClientRect().bottom > innerHeight * 0.72);
-  caja.innerHTML = m.map((e, i) => `<button type="button" role="option" id="cz-opt-${i}" tabindex="-1" data-t="${esc(e.ticker)}"><span>${esc(e.nombre)}${apodo(q, e) ? ` <em>${esc(apodo(q, e))}</em>` : ''}</span><small>${esc(e.ticker)} ${bandera(e)} ${esc(e.sector)}</small></button>`).join('');
+  caja.innerHTML = m.map((e, i) => `<button type="button" role="option" id="cz-opt-${i}" tabindex="-1" data-t="${esc(e.ticker)}"><span>${esc(e.nombre)}${apodo(q, e) ? ` <em>${esc(apodo(q, e))}</em>` : ''}</span><small>${esc(e.ticker)} ${bandera(e)} ${esc(t.sector(e.sector))}</small></button>`).join('');
   caja.dataset.titulo = '';
   caja.scrollTop = 0;
   marcaSugerencia(caja.querySelectorAll('button')[marca]);
@@ -497,7 +494,10 @@ function pintaCalendario() {
 }
 
 // ---------- Arranque ----------
-export function arranca() {
+/** Los textos y las empresas de un idioma son los de src/idiomas/. */
+export function arranca(textos, lista) {
+  t = textos;
+  empresas = lista;
   $('guess-input').addEventListener('input', () => pintaSugerencias());
   /* Solo si el puntero se ha movido de verdad: cuando las flechas desplazan la lista bajo un puntero quieto, el navegador
      también avisa, y la marca saltaría a la fila que queda debajo. */
