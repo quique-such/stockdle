@@ -48,6 +48,8 @@ npm run calendario   # rehace los días aún no jugados del calendario
 
 Cada PR pasa los tests y compila, y cada push a `main` además publica el sitio en GitHub Pages (`.github/workflows/publicar.yml`). Si un test falla, no se publica.
 
+Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así que el «hoy» del gráfico es el de la última actualización. Si Yahoo no contesta, se quedan los de la semana anterior y GitHub avisa por correo.
+
 ## Contenido
 
 | Fichero | Qué es |
@@ -65,7 +67,6 @@ Cada PR pasa los tests y compila, y cada push a `main` además publica el sitio 
 
 ## Pendiente
 
-- Los datos se actualizan a mano, con `npm run datos`: el «hoy» del gráfico es el día de la última actualización.
 - Las frases de historia, los años de salida a bolsa, los empleados y las sedes están sin revisar una a una.
 - A Heineken le falta en Yahoo el dividendo de abril de 2026 y su rentabilidad sale baja. El script avisa además de las empresas que han hecho más o menos pagos que el año anterior (once en la última actualización): hay que comprobar una a una si es real o un fallo del dato.
 - No hay forma de retirar una empresa que ya ha salido en el calendario.

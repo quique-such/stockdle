@@ -1,0 +1,52 @@
+name: Datos semanales
+
+# Cada sábado, con las bolsas cerradas, alarga el calendario, trae los datos de
+# Yahoo Finance y sube lo que haya cambiado. No instala dependencias: estos
+# scripts y los tests solo usan Node.
+
+on:
+  schedule:
+    - cron: '17 5 * * 6' # en UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write # subir el commit
+  actions: write # lanzar la publicación
+
+concurrency:
+  group: datos
+
+jobs:
+  actualizar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm run calendario
+      # Si Yahoo no contesta, los datos se quedan como estaban y el calendario se sube igual.
+      - id: datos
+        continue-on-error: true
+        run: npm run datos
+      - run: npm test
+      - name: Subir los cambios y publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add datos/calendario.json src/data/empresas.json
+          if git diff --cached --quiet; then echo 'Nada que subir'; exit 0; fi
+          git config user.name 'Enrique Such Andreu'
+          git config user.email '275764182+quique-such@users.noreply.github.com'
+          git commit -m 'Actualiza los datos de la semana'
+          git pull --rebase origin main
+          git push origin HEAD:main
+          # Un push hecho con este token no lanza otros workflows: hay que pedirlo.
+          gh workflow run publicar.yml --ref main
+      # Al final, para que la ejecución salga en rojo y GitHub avise por correo.
+      - name: Avisar si los datos no están al día
+        run: |
+          npm run datos:verificar
+          test '${{ steps.datos.outcome }}' = 'success'
