@@ -12,7 +12,7 @@ Se juega en [quique-such.github.io/stockdle](https://quique-such.github.io/stock
 
 - Escribes una empresa y el juego la compara con la oculta en cuatro casillas: sector, país, capitalización y dividendo.
 - Verde es acierto, amarillo es cerca y, en las cifras, una flecha dice si la oculta es más grande o reparte más.
-- A partir del segundo fallo salen pistas: año de salida a bolsa, empleados, ciudad de la sede e inicial.
+- A partir del segundo fallo salen pistas: año de salida a bolsa, ciudad de la sede, a qué se dedica e inicial.
 - Al acabar puedes retar a un amigo. El enlace lleva tu cuadrícula, sin las empresas que has dicho, y él juega la misma empresa.
 - Puedes buscar una empresa por su nombre, por sus siglas en bolsa o por una marca suya: «zara» lleva a Inditex. Si hay una errata, te propone la más parecida sin gastar el intento.
 - La empresa cambia a las 00:00 de Madrid. Los días anteriores se pueden jugar desde el calendario, pero no cuentan para la racha.
@@ -28,7 +28,7 @@ Es una página estática, sin servidor ni cuentas. Las partidas, la racha y las 
 - **Cada intento se guarda con sus casillas**, una letra por casilla. Así una partida se sigue viendo como se jugó aunque después cambien los datos de las empresas.
 - **El reto** viaja entero en el enlace (`?d=15&r=gkx00`): el día, si se acertó y las casillas de cada intento, en dos caracteres cada uno.
 - **Los datos** tienen dos partes:
-  - Lo que no cambia de un día para otro está escrito a mano en `datos/universo.json`: sector, país de la sede legal, año de salida a bolsa, empleados, sede, una frase de historia y las marcas por las que se la busca (Zara para Inditex).
+  - Lo que no cambia de un día para otro está escrito a mano en `datos/universo.json`: sector, país de la sede legal, año de salida a bolsa, sede, a qué se dedica, una frase de historia y las marcas por las que se la busca (Zara para Inditex).
   - Lo que sí cambia lo trae `npm run datos` de Yahoo Finance: el gráfico semanal de cinco años, la capitalización (acciones en circulación por precio, pasada a euros) y la rentabilidad por dividendo (lo repartido en el último año entre el precio).
   - Si un dato de Yahoo no sirve, se pone a mano en `datos/universo.json`: `acciones` (las de Berkshire, que tiene dos clases) o `dividendo` (el importe anual por acción).
 
@@ -67,7 +67,7 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 
 ## Pendiente
 
-- Las frases de historia, los años de salida a bolsa, los empleados y las sedes están sin revisar una a una.
+- Las frases de historia y de a qué se dedica cada empresa, los años de salida a bolsa y las sedes están sin revisar una a una.
 - A Heineken le falta en Yahoo el dividendo de abril de 2026 y su rentabilidad sale baja. El script avisa además de las empresas que han hecho más o menos pagos que el año anterior (once en la última actualización): hay que comprobar una a una si es real o un fallo del dato.
 - No hay forma de retirar una empresa que ya ha salido en el calendario.
 - La respuesta se puede ver en el código de la página, porque el calendario viaja con ella.
