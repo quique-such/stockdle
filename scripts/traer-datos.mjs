@@ -10,7 +10,8 @@
  * Yahoo no publica estas direcciones como una API: pueden cambiar o dejar de
  * contestar. Por eso va despacio y de una en una, y una empresa que falla se
  * queda con los datos que ya tenía. Sin datos anteriores de esa empresa, o si
- * fallan varias seguidas, el script falla sin escribir nada.
+ * fallan varias seguidas, el script falla sin escribir nada. Si falla alguna
+ * suelta, escribe el resto y termina con error, para que se note.
  *
  * La conversión está en src/lib/datos.mjs.
  */
@@ -78,6 +79,8 @@ async function principal() {
     }
   }
   avisos.forEach((a) => console.warn(`  ! ${a}`));
+  /* En GitHub, también en la página de la ejecución. Juntos, porque solo enseña diez por paso. */
+  if (process.env.GITHUB_ACTIONS && avisos.length) console.log(`::warning title=Dividendos por revisar::${avisos.join('%0A')}`);
   fallos.forEach((f) => console.error(`  ✗ ${f}`));
   if (empresas.length < universo.length) throw new Error(`faltan ${universo.length - empresas.length} empresas y no hay datos anteriores de ellas`);
   const rotas = empresas.filter((e) => !empresaValida(e)).map((e) => e.ticker);
@@ -87,6 +90,7 @@ async function principal() {
   await writeFile(SALIDA, `${JSON.stringify(salida)}\n`, 'utf8');
   console.log(`\n${empresas.length} empresas en src/data/empresas.json (${Math.round(JSON.stringify(salida).length / 1024)} KB), ${fallos.length} con los datos anteriores`);
   frescura(empresas);
+  if (fallos.length) process.exitCode = 1; // lo bueno ya está escrito, pero hay algo que mirar
 }
 
 /** El «hoy» de cada gráfico es su último cierre. Dice cuál es el más viejo y devuelve si pasa de un mes. */

@@ -1,0 +1,67 @@
+name: Datos semanales
+
+# Cada sábado, con las bolsas cerradas, alarga el calendario, trae los datos de
+# Yahoo Finance y sube lo que haya cambiado. No instala dependencias: estos
+# scripts y los tests solo usan Node.
+
+on:
+  schedule:
+    - cron: '17 5 * * 6' # en UTC
+  workflow_dispatch:
+
+permissions: {}
+
+# Si se lanza a mano a la vez que la del sábado, una espera a la otra.
+concurrency:
+  group: datos
+
+jobs:
+  actualizar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # subir el commit
+    outputs:
+      datos: ${{ steps.datos.outcome }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main # la punta, por si ha tenido que esperar a otra ejecución
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm run calendario
+      # Las empresas que fallen se quedan con los datos que tenían, y el calendario se sube igual.
+      - id: datos
+        continue-on-error: true
+        timeout-minutes: 30
+        run: npm run datos
+      - run: npm test
+      - name: Subir los cambios
+        run: |
+          git config user.name 'Enrique Such Andreu'
+          git config user.email '275764182+quique-such@users.noreply.github.com'
+          git commit -am 'Actualiza los datos de la semana'
+          git pull --rebase
+          git push
+
+  # Aquí mismo, y no con el push: uno hecho desde un workflow no lanza otros, y así
+  # un fallo al publicar también se avisa.
+  publicar:
+    needs: actualizar
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publicar.yml
+    with:
+      rama: main # con los datos recién subidos, y lo que haya entrado después
+
+  # Aparte, para que un fallo de alguna empresa ponga la ejecución en rojo (y GitHub
+  # avise por correo) sin impedir que se publique el resto.
+  avisar:
+    needs: actualizar
+    if: needs.actualizar.outputs.datos == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Han fallado datos. Mira cuáles en actualizar, en el paso npm run datos' && exit 1
