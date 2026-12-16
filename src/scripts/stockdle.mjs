@@ -1,7 +1,7 @@
 /**
  * Stockdle en el navegador: la partida, el reto, el resultado, las
  * estadísticas y el calendario. Las reglas están en src/lib/juego.mjs; aquí
- * solo se pinta. No hay servidor: todo se guarda en este navegador.
+ * solo se pinta, y lo que se lee está en src/textos/. No hay servidor: todo se guarda en este navegador.
  *
  * Lo que se guarda (localStorage, todo con `stockdle-`):
  *   results — por nº de partida: { g: [tickers], c: [filas], h: se empezó en su día, done, won }
@@ -13,6 +13,7 @@ import {
   apodo, claves, codigoReto, coincidencias, empresaDelDia, enlaceReto, etiquetaCasilla, fechaDe, filaDe, lectura, leeCodigoReto, normaliza, nota, numeroDe, numeroDelDia, parecidas, pistas,
   resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../lib/juego.mjs';
+import t from '../textos/es.mjs';
 import DATOS from '../data/empresas.json';
 import CALENDARIO from '../../datos/calendario.json';
 
@@ -29,25 +30,22 @@ const reducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const ICONO_ENLACE = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"24\" height=\"24\" aria-hidden=\"true\" style=\"display: block; flex-shrink: 0;\"><path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"></path><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"></path></svg>";
 const ICONO_WHATSAPP = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 25.263\" aria-hidden=\"true\" style=\"display: block; flex-shrink: 0;\"><path d=\"M 17.52 14.466 C 17.28 14.346 15.72 13.624 15.48 13.504 C 15.24 13.383 15 13.383 14.76 13.624 C 14.52 13.865 14.04 14.586 13.8 14.827 C 13.68 15.068 13.44 15.068 13.2 14.947 C 12.36 14.586 11.52 14.105 10.8 13.504 C 10.2 12.902 9.6 12.18 9.12 11.459 C 9 11.218 9.12 10.977 9.24 10.857 C 9.36 10.737 9.48 10.496 9.72 10.376 C 9.84 10.256 9.96 10.015 9.96 9.895 C 10.08 9.774 10.08 9.534 9.96 9.414 C 9.84 9.293 9.24 7.85 9 7.248 C 8.88 6.406 8.64 6.406 8.4 6.406 C 8.28 6.406 8.04 6.406 7.8 6.406 C 7.56 6.406 7.2 6.647 7.08 6.767 C 6.36 7.489 6 8.331 6 9.293 C 6.12 10.376 6.48 11.459 7.2 12.421 C 8.52 14.346 10.2 15.91 12.24 16.872 C 12.84 17.113 13.32 17.353 13.92 17.474 C 14.52 17.714 15.12 17.714 15.84 17.594 C 16.68 17.474 17.4 16.872 17.88 16.15 C 18.12 15.669 18.12 15.188 18 14.707 C 18 14.707 17.76 14.586 17.52 14.466 Z M 20.52 3.519 C 15.84 -1.173 8.28 -1.173 3.6 3.519 C -0.24 7.368 -0.96 13.263 1.68 17.955 L 0 24.09 L 6.36 22.406 C 8.16 23.368 10.08 23.85 12 23.85 C 18.6 23.85 23.88 18.556 23.88 11.94 C 24 8.812 22.68 5.805 20.52 3.519 Z M 17.28 20.361 C 15.72 21.323 13.92 21.925 12 21.925 C 10.2 21.925 8.52 21.444 6.96 20.602 L 6.6 20.361 L 2.88 21.323 L 3.84 17.714 L 3.6 17.353 C 0.72 12.541 2.16 6.526 6.84 3.519 C 11.52 0.511 17.52 2.075 20.4 6.647 C 23.28 11.338 21.96 17.474 17.28 20.361 Z\" fill=\"currentColor\" fill-rule=\"nonzero\" transform=\"matrix(1 0 0 1 0 1.173)\"></path></svg>";
-const fmtCap = (v) => (v >= 1000 ? `${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} bill. €` : `${v.toLocaleString('es-ES', { maximumFractionDigits: v < 10 ? 1 : 0 })} mil M€`);
-const fmtFecha = (d) => d.toLocaleDateString('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
-const pais = (e) => PAISES[e.pais];
-const banderaYPais = (e) => `${pais(e)[1]} ${pais(e)[0]}`;
+const bandera = (e) => PAISES[e.pais][0];
 const GUARDADO = 'stockdle-';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(GUARDADO + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(GUARDADO + k, JSON.stringify(v)); } catch { /* sin almacenamiento: se juega igual */ } },
 };
 const resultados = () => store.get('results', {});
-const porTicker = (t) => empresas.find((e) => e.ticker === t);
+const porTicker = (ticker) => empresas.find((e) => e.ticker === ticker);
 
 // ---------- Estado ----------
 let juego = null;
 /** El reto por el que se llegó: { no, codigo, info, cerrado } (info: cómo le fue a quien retó). */
 let reto = null;
 
-/** «Jugar la empresa de hoy», para un día pasado. */
-const BOTON_HOY = '<button class="cz-link" id="cz-btn-today" type="button">Jugar la empresa de hoy</button>';
+/** Para un día pasado. */
+const BOTON_HOY = `<button class="cz-link" id="cz-btn-today" type="button">${t.partida.jugarHoy}</button>`;
 function enlazaBotonHoy() {
   const boton = $('btn-today');
   if (boton) boton.onclick = () => { cargaPartida(numeroDelDia()); scrollTo({ top: 0 }); };
@@ -67,10 +65,10 @@ function cargaPartida(no) {
   if (guardada) {
     /* Cada intento se guardó con su fila de casillas (`c`): aunque después cambien los datos, la partida se ve como se jugó.
        También si la empresa dicha ya no está en el juego: queda su ticker. */
-    guardada.g.forEach((t, i) => {
-      const e = porTicker(t), fila = resultadosDe(guardada.c?.[i]) ? guardada.c[i] : e && filaDe(e, oculta);
+    guardada.g.forEach((ticker, i) => {
+      const e = porTicker(ticker), fila = resultadosDe(guardada.c?.[i]) ? guardada.c[i] : e && filaDe(e, oculta);
       if (!fila) return; // de antes de guardar las filas y ya sin empresa: no hay con qué pintarla
-      juego.intentos.push(e ?? { nombre: t, ticker: t });
+      juego.intentos.push(e ?? { nombre: ticker, ticker });
       juego.filas.push(fila);
     });
     juego.done = guardada.done;
@@ -87,7 +85,7 @@ function sinPartida(no) {
   ['challenge', 'play', 'board', 'chart-card', 'date-badge'].forEach((id) => { $(id).hidden = true; });
   $('date-label').textContent = '';
   $('end').className = 'cz-card cz-end';
-  $('end').innerHTML = `<p class="cz-story">La empresa de este día ya no está en el juego.</p>${no === numeroDelDia() ? '' : `<div class="cz-next">${BOTON_HOY}</div>`}`;
+  $('end').innerHTML = `<p class="cz-story">${t.partida.sinEmpresa}</p>${no === numeroDelDia() ? '' : `<div class="cz-next">${BOTON_HOY}</div>`}`;
   $('end').hidden = false;
   enlazaBotonHoy();
 }
@@ -110,7 +108,7 @@ function dibujaGrafico(animar) {
   const x = (i) => pad + (i / (s.length - 1)) * (W - pad * 2);
   const y = (v) => H - pad - ((v - mn) / span) * (H - pad * 2) * 0.86 - (H - pad * 2) * 0.07;
   const cambio = (s[s.length - 1] / s[0] - 1) * 100, kpi = $('chart-change');
-  kpi.textContent = `${cambio >= 0 ? '+' : ''}${cambio.toFixed(0)} % en 5 años`;
+  kpi.textContent = t.grafico.cambio(cambio);
   kpi.className = `cz-kpi cz-num ${cambio >= 0 ? 'cz-pos' : 'cz-neg'}`;
   /* La línea, verde si en cinco años ha subido y roja si ha bajado: lo mismo que dice la cifra. */
   const linea = color(cambio >= 0 ? '--hit' : '--miss'), rejilla = color('--line');
@@ -156,8 +154,7 @@ function vigilaElDia() {
 }
 
 function pintaFecha() {
-  const hoy = juego.no === numeroDelDia();
-  $('date-label').textContent = `${hoy ? 'Hoy, ' : 'Juego del '}${fmtFecha(fechaDe(juego.no))} (nº ${juego.no})`;
+  $('date-label').textContent = t.partida.dia(fechaDe(juego.no), juego.no, juego.no === numeroDelDia());
   $('date-badge').hidden = cuentaParaRacha();
 }
 
@@ -170,7 +167,7 @@ function pinta(nuevo = false) {
   pintaFecha();
   pintaReto();
   $('hints').innerHTML = lista.filter(([a]) => n >= a && !juego.done)
-    .map(([a, l, v]) => `<span class="cz-hint ${nuevo && a === n ? 'cz-fresh' : ''}">${l}: <b>${esc(v)}</b></span>`).join('');
+    .map(([a, cual, v]) => `<span class="cz-hint ${nuevo && a === n ? 'cz-fresh' : ''}">${t.pistas[cual]}: <b>${esc(v)}</b></span>`).join('');
   pintaTablero(nuevo);
   $('play').hidden = juego.done;
   $('end').hidden = !juego.done;
@@ -178,7 +175,7 @@ function pinta(nuevo = false) {
   else { $('attempt').textContent = n + 1; $('msg').textContent = ''; }
   $('dots').innerHTML = Array.from({ length: MAX_INTENTOS }, (_, i) => `<i class="${i < n ? (juego.won && i === n - 1 ? 'cz-on' : 'cz-bad') : ''}"></i>`).join('');
   const siguiente = lista.find(([a]) => n < a)?.[0];
-  $('next-hint').textContent = siguiente && !juego.done ? `Pista tras el intento ${siguiente}` : '';
+  $('next-hint').textContent = siguiente && !juego.done ? t.pistas.siguiente(siguiente) : '';
 }
 
 function pintaTablero(nuevo) {
@@ -189,13 +186,13 @@ function pintaTablero(nuevo) {
     const animar = nuevo && i === n - 1, fila = document.createElement('div');
     fila.className = `cz-row${e === juego.oculta ? ' cz-target' : ''}`;
     fila.innerHTML = `<div class="cz-name" title="${esc(e.nombre)}">${esc(e.nombre)}</div>${resultadosDe(juego.filas[i]).map((r, k) => {
-      const dice = etiquetaCasilla(k, r);
+      const dice = etiquetaCasilla(k, r, t);
       return `<div class="cz-tile cz-${r}${animar ? ' cz-flip' : ''}" style="animation-delay:${k * 90}ms" title="${dice}" aria-label="${dice}"></div>`;
     }).join('')}`;
     filas.appendChild(fila);
   });
   const fallo = n > 0 && juego.intentos[n - 1] !== juego.oculta;
-  $('reading').innerHTML = fallo ? lectura(resultadosDe(juego.filas[n - 1])).map((t) => `<b>${t}</b>`).join(', ') : '';
+  $('reading').innerHTML = fallo ? lectura(resultadosDe(juego.filas[n - 1]), t).map((dice) => `<b>${dice}</b>`).join(', ') : '';
 }
 
 const STATS_VACIAS = { played: 0, won: 0, streak: 0, max: 0, dist: Array(MAX_INTENTOS).fill(0), last: 0 };
@@ -209,37 +206,34 @@ function stats() {
 }
 
 function compartir() {
-  return textoCompartir({ no: juego.no, filas: juego.filas, gano: juego.won, racha: stats().streak, hoy: cuentaParaRacha(), url: URL_JUEGO });
+  return textoCompartir({ no: juego.no, filas: juego.filas, gano: juego.won, racha: stats().streak, hoy: cuentaParaRacha(), url: URL_JUEGO }, t);
 }
-
-/** Lo que se dice al acertar, según el intento. */
-const VEREDICTOS = ['A la primera. Qué ojo tienes', 'A la segunda, casi sin pistas', 'Acertaste en 3 intentos', 'Acertaste en 4 intentos', 'Acertaste en 5 intentos, por los pelos', 'Al último intento, pero dentro'];
 
 let cuentaAtras = null, esperaCopiado;
 function pintaFinal() {
   const o = juego.oculta, n = juego.intentos.length;
   const contraReto = reto?.no === juego.no
-    ? `<div class="cz-social">Quien te retó: <b>${nota(reto.info.gano, reto.info.intentos)}</b><span>Tú: <b>${nota(juego.won, n)}</b></span></div>` : '';
+    ? `<div class="cz-social">${t.final.quienReto} <b>${nota(reto.info.gano, reto.info.intentos)}</b><span>${t.final.tu} <b>${nota(juego.won, n)}</b></span></div>` : '';
   $('end').className = `cz-card cz-end${juego.won ? '' : ' cz-lost'}`;
   $('end').innerHTML = `
-    <div class="cz-verdict">${juego.won ? VEREDICTOS[n - 1] : 'Esta vez no ha salido'}</div>
-    <div class="cz-answer">${esc(o.nombre)} <span>${o.ticker === o.nombre ? '' : `${esc(o.ticker)} `}${banderaYPais(o)}</span></div>
+    <div class="cz-verdict">${juego.won ? t.final.aciertos[n - 1] : t.final.fallo}</div>
+    <div class="cz-answer">${esc(o.nombre)} <span>${o.ticker === o.nombre ? '' : `${esc(o.ticker)} `}${bandera(o)} ${t.paises[o.pais]}</span></div>
     <p class="cz-story">${esc(o.historia)}</p>
     <div class="cz-facts">
-      <div class="cz-fact"><div class="cz-eyebrow">Sector</div><div class="cz-v">${esc(o.sector)}</div></div>
-      <div class="cz-fact"><div class="cz-eyebrow">Salida a bolsa</div><div class="cz-v cz-num">${esc(o.salida)}</div></div>
-      <div class="cz-fact"><div class="cz-eyebrow">Capitalización</div><div class="cz-v cz-num">${fmtCap(o.cap)}</div></div>
-      <div class="cz-fact"><div class="cz-eyebrow">Dividendo</div><div class="cz-v cz-num">${o.div.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %</div></div>
+      <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[0].nombre}</div><div class="cz-v">${esc(o.sector)}</div></div>
+      <div class="cz-fact"><div class="cz-eyebrow">${t.final.salida}</div><div class="cz-v cz-num">${esc(o.salida)}</div></div>
+      <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[2].nombre}</div><div class="cz-v cz-num">${t.capitalizacion(o.cap)}</div></div>
+      <div class="cz-fact"><div class="cz-eyebrow">${t.casillas[3].nombre}</div><div class="cz-v cz-num">${t.dividendo(o.div)}</div></div>
     </div>
     ${contraReto}
     <div class="cz-compartir">
-      <span>Reta a tus amigos:</span>
-      <button class="cz-redondo" id="cz-btn-link" type="button" aria-label="Copiar el enlace del reto" title="Copiar el enlace del reto">${ICONO_ENLACE}</button>
-      <a class="cz-redondo" href="https://api.whatsapp.com/send?text=${encodeURIComponent(compartir())}" target="_blank" rel="noopener" aria-label="Enviar el resultado por WhatsApp" title="Enviar el resultado por WhatsApp">${ICONO_WHATSAPP}</a>
+      <span>${t.final.reta}</span>
+      <button class="cz-redondo" id="cz-btn-link" type="button" aria-label="${t.final.copiar}" title="${t.final.copiar}">${ICONO_ENLACE}</button>
+      <a class="cz-redondo" href="https://api.whatsapp.com/send?text=${encodeURIComponent(compartir())}" target="_blank" rel="noopener" aria-label="${t.final.whatsapp}" title="${t.final.whatsapp}">${ICONO_WHATSAPP}</a>
       <span class="cz-copiado" id="cz-copiado" role="status"></span>
     </div>
-    <label class="cz-manual" id="cz-manual" hidden>Copia este enlace y envíalo:<input type="text" readonly></label>
-    <div class="cz-next">${juego.no < numeroDelDia() ? BOTON_HOY : 'Siguiente empresa en <b class="cz-num" id="cz-countdown">--:--:--</b>'}</div>`;
+    <label class="cz-manual" id="cz-manual" hidden>${t.final.copiaTu}<input type="text" readonly></label>
+    <div class="cz-next">${juego.no < numeroDelDia() ? BOTON_HOY : `${t.final.siguiente} <b class="cz-num" id="cz-countdown">--:--:--</b>`}</div>`;
   /* El enlace solo: la frase y la cuadrícula van con WhatsApp. WhatsApp, por
      api.whatsapp.com y no por wa.me: al redirigir, wa.me cambia cada emoji
      por «�» (comprobado el 22-10-2026). */
@@ -250,7 +244,7 @@ function pintaFinal() {
       /* El texto se escribe al copiar (y no solo se enseña): así lo lee el lector de pantalla, también al copiar dos veces seguidas. */
       const aviso = $('copiado');
       aviso.textContent = '';
-      setTimeout(() => { aviso.textContent = 'Enlace copiado'; }, 50);
+      setTimeout(() => { aviso.textContent = t.final.copiado; }, 50);
       clearTimeout(esperaCopiado);
       esperaCopiado = setTimeout(() => { aviso.textContent = ''; }, 2500);
     } catch {
@@ -281,8 +275,8 @@ function pintaReto() {
   caja.hidden = !reto || reto.no !== juego.no || reto.cerrado;
   if (caja.hidden) return;
   const { info } = reto;
-  const titulo = info.gano ? `Quien te reta lo sacó en ${info.intentos} intento${info.intentos > 1 ? 's' : ''}. ¿Y tú?` : 'Quien te reta no lo sacó. ¿Lo sacas tú?';
-  caja.innerHTML = `<div class="cz-grid">${esc(info.cuadricula)}</div><div><b>${titulo}</b><p>Adivina la misma empresa por su gráfico. Tienes ${MAX_INTENTOS} intentos.</p></div><button type="button" aria-label="Cerrar" id="cz-challenge-close">×</button>`;
+  const titulo = info.gano ? t.reto.gano(info.intentos) : t.reto.perdio;
+  caja.innerHTML = `<div class="cz-grid">${esc(info.cuadricula)}</div><div><b>${titulo}</b><p>${t.reto.explica}</p></div><button type="button" aria-label="${t.cerrar}" id="cz-challenge-close">×</button>`;
   $('challenge-close').onclick = () => { reto.cerrado = true; caja.hidden = true; };
 }
 
@@ -333,7 +327,7 @@ const sugerencias = () => (juego ? coincidencias($('guess-input').value, empresa
 let propuestaEn = -Infinity;
 const PAUSA_MS = 500;
 
-const yaProbada = (e) => `Ya has probado ${e.nombre}.`;
+const yaProbada = (e) => t.avisos.yaProbada(e.nombre);
 
 /** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. */
 function pintaSugerencias(marca = -1, m = sugerencias()) {
@@ -341,7 +335,7 @@ function pintaSugerencias(marca = -1, m = sugerencias()) {
   caja.hidden = m.length === 0;
   $('guess-input').setAttribute('aria-expanded', String(!caja.hidden));
   caja.classList.toggle('cz-up', $('guess-input').getBoundingClientRect().bottom > innerHeight * 0.72);
-  caja.innerHTML = m.map((e, i) => `<button type="button" role="option" id="cz-opt-${i}" tabindex="-1" data-t="${esc(e.ticker)}"><span>${esc(e.nombre)}${apodo(q, e) ? ` <em>${esc(apodo(q, e))}</em>` : ''}</span><small>${esc(e.ticker)} ${pais(e)[1]} ${esc(e.sector)}</small></button>`).join('');
+  caja.innerHTML = m.map((e, i) => `<button type="button" role="option" id="cz-opt-${i}" tabindex="-1" data-t="${esc(e.ticker)}"><span>${esc(e.nombre)}${apodo(q, e) ? ` <em>${esc(apodo(q, e))}</em>` : ''}</span><small>${esc(e.ticker)} ${bandera(e)} ${esc(e.sector)}</small></button>`).join('');
   caja.dataset.titulo = '';
   caja.scrollTop = 0;
   marcaSugerencia(caja.querySelectorAll('button')[marca]);
@@ -412,24 +406,24 @@ function sacude(msg) {
  */
 function laEscrita() {
   const q = normaliza($('guess-input').value);
-  if (!q) return { aviso: 'Escribe el nombre de una empresa.' };
+  if (!q) return { aviso: t.avisos.vacio };
   /* El nombre entero manda. Un ticker corto («ba», «mc») no: también es el principio de otros nombres. */
   const porNombre = empresas.find((e) => claves(e).nombre === q);
   if (porNombre) return juego.intentos.includes(porNombre) ? { aviso: yaProbada(porNombre) } : { empresa: porNombre };
   const m = sugerencias();
   if (m.length === 1) return { empresa: m[0] };
   const propone = (lista, aviso) => { pintaSugerencias(0, lista); propuestaEn = performance.now(); return { aviso }; };
-  if (m.length > 1) return propone(m, 'Hay varias: elige una de la lista.');
+  if (m.length > 1) return propone(m, t.avisos.varias);
   const dicha = coincidencias(q, juego.intentos, [], 1)[0];
   if (dicha) return { aviso: yaProbada(dicha) };
   /* Una errata: se propone en la lista y se marca, pero no se manda sin que se confirme. */
   const cerca = parecidas(q, empresas), nuevas = cerca.filter((c) => !juego.intentos.includes(c.empresa));
   if (nuevas.length) {
     const [{ empresa: e, apodo: alias }] = nuevas, nombre = alias ? `${alias} (${e.nombre})` : e.nombre;
-    return propone(nuevas.map((c) => c.empresa), nuevas.length > 1 ? '¿Querías decir alguna de estas?' : `¿Querías decir ${nombre}?`);
+    return propone(nuevas.map((c) => c.empresa), nuevas.length > 1 ? t.avisos.quizasVarias : t.avisos.quizas(nombre));
   }
   if (cerca.length) return { aviso: yaProbada(cerca[0].empresa) };
-  return { aviso: 'No la encuentro entre las del juego. Prueba con otro nombre o con sus siglas en bolsa.' };
+  return { aviso: t.avisos.noEsta };
 }
 
 function prueba(empresa) {
@@ -469,11 +463,11 @@ function apuntaEstadisticas() {
 
 function abreEstadisticas() {
   const st = stats(), cuerpo = $('stats-body');
-  if (!st.played) cuerpo.innerHTML = '<p>Juega tu primera partida de hoy y aquí verás tu racha, tus aciertos y en cuántos intentos sueles acertar.</p>';
+  if (!st.played) cuerpo.innerHTML = `<p>${t.estadisticas.vacias}</p>`;
   else {
     const mx = Math.max(1, ...st.dist);
-    cuerpo.innerHTML = `<div class="cz-stats">${[[st.played, 'Jugadas'], [`${Math.round((st.won / st.played) * 100)} %`, 'Acierto'], [st.streak, 'Racha'], [st.max, 'Mejor racha']].map(([n, l]) => `<div class="cz-stat"><div class="cz-n">${n}</div><div class="cz-l">${l}</div></div>`).join('')}</div>
-      <div><div class="cz-eyebrow" style="margin-bottom:6px">Intentos por partida ganada</div><div class="cz-dist">${st.dist.map((v, i) => `<div><span>${i + 1}</span><div class="cz-bar" style="width:${Math.max(8, (v / mx) * 100)}%">${v}</div></div>`).join('')}</div></div>`;
+    cuerpo.innerHTML = `<div class="cz-stats">${[[st.played, t.estadisticas.jugadas], [t.estadisticas.porcentaje(Math.round((st.won / st.played) * 100)), t.estadisticas.acierto], [st.streak, t.estadisticas.racha], [st.max, t.estadisticas.mejorRacha]].map(([n, l]) => `<div class="cz-stat"><div class="cz-n">${n}</div><div class="cz-l">${l}</div></div>`).join('')}</div>
+      <div><div class="cz-eyebrow" style="margin-bottom:6px">${t.estadisticas.reparto}</div><div class="cz-dist">${st.dist.map((v, i) => `<div><span>${i + 1}</span><div class="cz-bar" style="width:${Math.max(8, (v / mx) * 100)}%">${v}</div></div>`).join('')}</div></div>`;
   }
   $('statsbox').hidden = false;
 }
@@ -489,13 +483,13 @@ function abreCalendario() {
 
 function pintaCalendario() {
   const y = mes.getUTCFullYear(), m = mes.getUTCMonth(), hoy = numeroDelDia(), r = resultados();
-  $('cal-title').textContent = mes.toLocaleDateString('es-ES', { timeZone: 'UTC', month: 'long', year: 'numeric' });
+  $('cal-title').textContent = t.calendario.mes(mes);
   const dias = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), hueco = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7;
-  let html = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<div class="cz-dow">${d}</div>`).join('') + '<div class="cz-blank"></div>'.repeat(hueco);
+  let html = t.calendario.semana.map((d) => `<div class="cz-dow">${d}</div>`).join('') + '<div class="cz-blank"></div>'.repeat(hueco);
   for (let d = 1; d <= dias; d++) {
     const no = numeroDe(y, m, d), jugable = no >= 1 && no <= hoy, res = r[no];
     const cls = [no === hoy ? 'cz-today' : '', res?.done ? (res.won ? 'cz-won' : 'cz-lostday') : '', no === juego?.no ? 'cz-current' : ''].join(' ');
-    html += `<button type="button" class="${cls}" data-no="${no}" ${jugable ? '' : 'disabled'} aria-label="Día ${d}">${d}</button>`;
+    html += `<button type="button" class="${cls}" data-no="${no}" ${jugable ? '' : 'disabled'} aria-label="${t.calendario.dia(d)}">${d}</button>`;
   }
   $('cal').innerHTML = html;
   $('cal').querySelectorAll('button[data-no]').forEach((b) => { b.onclick = () => { cargaPartida(Number(b.dataset.no)); $('calbox').hidden = true; }; });
@@ -547,7 +541,7 @@ export function arranca() {
     const deEsta = (v) => { try { return JSON.stringify(JSON.parse(v ?? '{}')[juego.no] ?? null); } catch { return null; } };
     if (deEsta(e.oldValue) === deEsta(e.newValue)) return;
     cargaPartida(juego.no);
-    sacude('Has seguido esta partida en otra pestaña: aquí la tienes al día.');
+    sacude(t.avisos.otraPestana);
   });
   setInterval(vigilaElDia, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) vigilaElDia(); });

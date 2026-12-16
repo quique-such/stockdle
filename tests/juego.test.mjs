@@ -4,9 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EMOJI, MAX_INTENTOS, NOMBRE, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, filaDe, lectura, leeCodigoReto, pistas,
+  EMOJI, MAX_INTENTOS, NOMBRE, PAISES, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, etiquetaCasilla, filaDe, lectura, leeCodigoReto, pistas,
   enlaceReto, fechaDe, numeroDe, numeroDelDia, parecidas, resultadosDe, segundosHastaMedianoche, textoCompartir,
 } from '../src/lib/juego.mjs';
+import es from '../src/textos/es.mjs';
 
 const e = (ticker, extra = {}) => ({ nombre: ticker, ticker, sector: 'Finanzas', pais: 'ES', cap: 100, div: 3, ...extra });
 
@@ -96,15 +97,15 @@ test('una fila guarda las cuatro casillas de un intento, una letra por casilla',
   assert.deepEqual(resultadosDe('xcSb'), compara(b, o), 'y se lee de vuelta tal cual');
   assert.equal(filaDe(o, o), 'vvvv');
   for (const mala of [undefined, null, '', 'xcS', 'xcSbb', 'xcSz', ['xcSb']]) assert.equal(resultadosDe(mala), null, String(mala));
-  assert.deepEqual(lectura(compara(b, o)), ['Otro sector', 'otro país del mismo continente', 'la oculta es mucho más grande', 'la oculta reparte algo menos']);
+  assert.deepEqual(lectura(compara(b, o), es), ['Otro sector', 'otro país del mismo continente', 'la oculta es mucho más grande', 'la oculta reparte algo menos']);
 });
 
 test('el texto que se comparte lleva la cuadrícula y el enlace de reto con el día', () => {
   const filas = ['vxvv', 'vvvv'];
   const url = 'https://ejemplo.dev/stockdle/';
-  const t = textoCompartir({ no: 19, filas, gano: true, racha: 3, url });
+  const t = textoCompartir({ no: 19, filas, gano: true, racha: 3, url }, es);
   assert.equal(t, `${NOMBRE} #19  2/${MAX_INTENTOS}, 3 días seguidos\n🟩❌🟩🟩\n🟩🟩🟩🟩\n¿Adivinas la empresa por su gráfico?\nejemplo.dev/stockdle/?d=19&r=g0G00`);
-  assert.match(textoCompartir({ no: 5, filas, gano: false, racha: 3, hoy: false, url }), new RegExp(`^${NOMBRE} #5 {2}X/6\n`), 'un día pasado no presume de racha');
+  assert.match(textoCompartir({ no: 5, filas, gano: false, racha: 3, hoy: false, url }, es), new RegExp(`^${NOMBRE} #5 {2}X/6\n`), 'un día pasado no presume de racha');
   assert.equal(cuadricula(['vvvv']), '🟩🟩🟩🟩');
   assert.equal(enlaceReto({ url, no: 19, codigo: 'g00' }), 'https://ejemplo.dev/stockdle/?d=19&r=g00', 'el botón de enlace copia el enlace completo, sin la frase');
 });
@@ -126,7 +127,7 @@ test('el reto viaja en el enlace: el código cuenta la cuadrícula y si se acert
 
 test('pistas: año, sede, a qué se dedica e inicial; sin la que falta ni una sede que está en el nombre', () => {
   const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, sede: 'Nueva York', hace: 'banco de inversión' });
-  assert.deepEqual(pistas(o).map(([a, , v]) => [a, v]), [[2, 1999], [3, 'Nueva York'], [4, 'banco de inversión'], [5, 'G']]);
+  assert.deepEqual(pistas(o), [[2, 'salida', 1999], [3, 'sede', 'Nueva York'], [4, 'hace', 'banco de inversión'], [5, 'inicial', 'G']]);
   assert.deepEqual(pistas({ ...o, hace: undefined, sede: undefined }).map(([a]) => a), [2, 5], 'una empresa sin sede ni a qué se dedica');
   assert.deepEqual(pistas({ ...o, sede: 123 }).map(([a]) => a), [2, 4, 5], 'un dato con otra forma no rompe la página');
   assert.deepEqual(pistas(e('SAN', { nombre: 'Banco Santander', salida: 1990, sede: 'Santander', hace: 'banco' })).map(([a]) => a), [2, 4, 5], '«Sede en: Santander» daría la respuesta');
@@ -164,4 +165,25 @@ test('una errata lleva a la empresa más parecida, y lo que no está en el juego
   assert.deepEqual(parecidas('accionna', acciona).map((c) => c.empresa.nombre), ['Acciona'], 'el nombre entero gana a la palabra suelta');
   assert.deepEqual(parecidas('gogle', lista), [{ empresa: lista[6], apodo: 'Google' }], 'por la marca, y dice cuál');
   for (const q of ['Mercadona', 'Samsung', 'hola', 'xyz', 'ene', '']) assert.deepEqual(sale(q), [], q);
+});
+
+test('los textos nombran todo lo que sale de las reglas: países, casillas y pistas', () => {
+  assert.deepEqual(Object.keys(es.paises).sort(), Object.keys(PAISES).sort());
+  const cifra = ['down', 'downNear', 'hit', 'up', 'upNear'];
+  const resultados = [['hit', 'miss'], ['hit', 'miss', 'near'], cifra, cifra];
+  assert.deepEqual(es.casillas.map((c) => Object.keys(c.dice).sort()), resultados);
+  assert.deepEqual(es.ayuda.leyenda.map((c) => Object.keys(c.filas).sort()), resultados, 'y la leyenda de la ayuda los explica todos');
+  assert.equal(etiquetaCasilla(2, 'upNear', es), 'Capitalización: la oculta es algo más grande');
+  const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, sede: 'Nueva York', hace: 'banco de inversión' });
+  for (const [, cual] of pistas(o)) assert.equal(typeof es.pistas[cual], 'string', cual);
+  assert.equal(es.final.aciertos.length, MAX_INTENTOS);
+});
+
+test('las cifras y las fechas, escritas en español', () => {
+  assert.deepEqual([1234.5, 181.7, 3.25].map(es.capitalizacion), ['1,2 bill. €', '182 mil M€', '3,3 mil M€']);
+  assert.equal(es.dividendo(3), '3,0 %');
+  assert.deepEqual([12.4, -3.6].map(es.grafico.cambio), ['+12 % en 5 años', '-4 % en 5 años']);
+  assert.equal(es.partida.dia(fechaDe(1), 1, true), 'Hoy, martes, 1 de diciembre (nº 1)');
+  assert.equal(es.partida.dia(fechaDe(1), 1, false), 'Juego del martes, 1 de diciembre (nº 1)');
+  assert.equal(es.calendario.mes(fechaDe(1)), 'diciembre de 2026');
 });

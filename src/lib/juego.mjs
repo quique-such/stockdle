@@ -1,6 +1,8 @@
 /**
  * Las reglas de Stockdle, sin DOM ni red. Las usan la página
- * (src/scripts/stockdle.mjs), los scripts de datos y los tests.
+ * (src/scripts/stockdle.mjs), los scripts de datos y los tests. Lo que se lee
+ * en pantalla no está aquí: las funciones que lo necesitan reciben los textos
+ * de un idioma en `t` (src/textos/).
  */
 
 /** El nombre del juego, en un solo sitio: el título de la página y el texto que se comparte. */
@@ -11,21 +13,21 @@ export const MAX_INTENTOS = 6;
 /** La partida nº 1 es el 1 de diciembre de 2026, hora de Madrid. */
 export const EPOCH_UTC = Date.UTC(2026, 11, 1);
 
-/** Código ISO del país → nombre, bandera y continente (para la casilla «cerca»). */
+/** Código ISO del país → bandera y continente (para la casilla «cerca»). El nombre, en los textos de cada idioma. */
 export const PAISES = {
-  ES: ['España', '🇪🇸', 'Europa'],
-  US: ['Estados Unidos', '🇺🇸', 'América'],
-  FR: ['Francia', '🇫🇷', 'Europa'],
-  DE: ['Alemania', '🇩🇪', 'Europa'],
-  NL: ['Países Bajos', '🇳🇱', 'Europa'],
-  CH: ['Suiza', '🇨🇭', 'Europa'],
-  DK: ['Dinamarca', '🇩🇰', 'Europa'],
-  GB: ['Reino Unido', '🇬🇧', 'Europa'],
-  IT: ['Italia', '🇮🇹', 'Europa'],
-  SE: ['Suecia', '🇸🇪', 'Europa'],
-  LU: ['Luxemburgo', '🇱🇺', 'Europa'],
-  BE: ['Bélgica', '🇧🇪', 'Europa'],
-  PT: ['Portugal', '🇵🇹', 'Europa'],
+  ES: ['🇪🇸', 'Europa'],
+  US: ['🇺🇸', 'América'],
+  FR: ['🇫🇷', 'Europa'],
+  DE: ['🇩🇪', 'Europa'],
+  NL: ['🇳🇱', 'Europa'],
+  CH: ['🇨🇭', 'Europa'],
+  DK: ['🇩🇰', 'Europa'],
+  GB: ['🇬🇧', 'Europa'],
+  IT: ['🇮🇹', 'Europa'],
+  SE: ['🇸🇪', 'Europa'],
+  LU: ['🇱🇺', 'Europa'],
+  BE: ['🇧🇪', 'Europa'],
+  PT: ['🇵🇹', 'Europa'],
 };
 
 /** Los sectores del juego: una empresa del universo con otro no entra. */
@@ -52,15 +54,6 @@ const DIV_IGUAL = 25, DIV_CERCA = 100; // centésimas de punto
 /* Cerca (upNear/downNear) se comparte como 🟨, sin flecha: para enseñar cómo te fue, la dirección sobra. */
 export const EMOJI = { hit: '🟩', near: '🟨', upNear: '🟨', downNear: '🟨', miss: '❌', up: '🔼', down: '🔽' };
 
-/** El nombre de cada casilla y lo que dice cada resultado, en el orden de `compara`. */
-const ETIQUETAS = ['Sector', 'País', 'Capitalización', 'Dividendo'];
-export const TEXTOS = [
-  { hit: 'mismo sector', miss: 'otro sector' },
-  { hit: 'mismo país', near: 'otro país del mismo continente', miss: 'otro continente' },
-  { hit: 'casi el mismo tamaño', upNear: 'la oculta es algo más grande', downNear: 'la oculta es algo más pequeña', up: 'la oculta es mucho más grande', down: 'la oculta es mucho más pequeña' },
-  { hit: 'casi el mismo dividendo', upNear: 'la oculta reparte algo más', downNear: 'la oculta reparte algo menos', up: 'la oculta reparte bastante más dividendo', down: 'la oculta reparte bastante menos dividendo' },
-];
-
 /**
  * Compara un intento con la empresa oculta: [sector, país, capitalización, dividendo].
  * `up`/`down` dicen hacia dónde está la OCULTA respecto al intento, y
@@ -69,7 +62,7 @@ export const TEXTOS = [
 export function compara(intento, oculta) {
   const sector = intento.sector === oculta.sector ? 'hit' : 'miss';
   const pais = intento.pais === oculta.pais ? 'hit'
-    : PAISES[intento.pais]?.[2] === PAISES[oculta.pais]?.[2] ? 'near' : 'miss';
+    : PAISES[intento.pais]?.[1] === PAISES[oculta.pais]?.[1] ? 'near' : 'miss';
   const a = Math.round(intento.cap * 10), b = Math.round(oculta.cap * 10), mayor = Math.max(a, b), menor = Math.min(a, b);
   const cap = nivel(mayor * 10 < menor * CAP_IGUAL, mayor <= menor * CAP_CERCA, b > a);
   const dd = Math.round((oculta.div - intento.div) * 100), cd = Math.abs(dd);
@@ -132,12 +125,12 @@ export function empresaDelDia(no, empresas, calendario) {
 export const nota = (gano, intentos) => `${gano ? intentos : 'X'}/${MAX_INTENTOS}`;
 
 /** Lo que dice una casilla, para su `title` y su `aria-label`. */
-export const etiquetaCasilla = (k, r) => `${ETIQUETAS[k]}: ${TEXTOS[k][r]}`;
+export const etiquetaCasilla = (k, r, t) => `${t.casillas[k].nombre}: ${t.casillas[k].dice[r]}`;
 
-export const mayuscula = (t) => t[0].toUpperCase() + t.slice(1);
+const mayuscula = (s) => s[0].toUpperCase() + s.slice(1);
 
 /** Lo que dicen las cuatro casillas de un intento, en una frase: la primera con mayúscula. */
-export const lectura = (res) => res.map((r, k) => (k ? TEXTOS[k][r] : mayuscula(TEXTOS[k][r])));
+export const lectura = (res, t) => res.map((r, k) => (k ? t.casillas[k].dice[r] : mayuscula(t.casillas[k].dice[r])));
 
 /*
  * Una fila son las cuatro casillas de un intento, una letra por casilla
@@ -194,25 +187,26 @@ export const enlaceReto = ({ url, no, codigo }) => `${url}?d=${no}&r=${codigo}`;
  * El texto que se comparte. `no` es la partida del reto y `url`, dónde se
  * juega (sin `https://www.`, que en un mensaje sobra).
  */
-export function textoCompartir({ no, filas, gano, racha = 0, hoy = true, url }) {
-  const seguidos = racha > 1 && hoy ? `, ${racha} días seguidos` : '';
+export function textoCompartir({ no, filas, gano, racha = 0, hoy = true, url }, t) {
+  const seguidos = racha > 1 && hoy ? t.compartir.racha(racha) : '';
   const enlace = enlaceReto({ url, no, codigo: codigoReto(filas, gano) });
-  return `${NOMBRE} #${no}  ${nota(gano, filas.length)}${seguidos}\n${cuadricula(filas)}\n¿Adivinas la empresa por su gráfico?\n${enlace.replace(/^https?:\/\/(www\.)?/, '')}`;
+  return `${NOMBRE} #${no}  ${nota(gano, filas.length)}${seguidos}\n${cuadricula(filas)}\n${t.compartir.pregunta}\n${enlace.replace(/^https?:\/\/(www\.)?/, '')}`;
 }
 
 /** Para buscar sin tildes ni signos: «Nestlé» = «nestle». */
 export const normaliza = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 
 /**
- * Las pistas de la oculta, `[intento tras el que sale, texto, valor]`. Sector
- * y país no: las casillas ya los dicen desde el primer intento; la bolsa
- * tampoco, que en Europa repite el país. Sale solo la que tiene valor, y la
- * sede no sale si está en el nombre («Sede en: Santander» para el Banco
- * Santander), que daría la respuesta.
+ * Las pistas de la oculta, `[intento tras el que sale, cuál es, valor]`; cómo
+ * se anuncia cada una lo dicen los textos (`t.pistas`). Sector y país no: las
+ * casillas ya los dicen desde el primer intento; la bolsa tampoco, que en
+ * Europa repite el país. Sale solo la que tiene valor, y la sede no sale si
+ * está en el nombre («Sede en: Santander» para el Banco Santander), que daría
+ * la respuesta.
  */
 export function pistas(o) {
   const sede = typeof o.sede === 'string' && o.sede && !normaliza(o.nombre).includes(normaliza(o.sede)) ? o.sede : null;
-  return [[2, 'Salió a bolsa en', o.salida], [3, 'Sede en', sede], [4, 'Qué hace', o.hace], [5, 'Empieza por', o.nombre[0]]].filter(([, , v]) => v);
+  return [[2, 'salida', o.salida], [3, 'sede', sede], [4, 'hace', o.hace], [5, 'inicial', o.nombre[0]]].filter(([, , v]) => v);
 }
 
 /** Nombre, sus palabras largas, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */
