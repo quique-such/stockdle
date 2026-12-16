@@ -128,7 +128,7 @@ test('pistas: año, sede, a qué se dedica e inicial; sin la que falta ni una se
   const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, sede: 'Nueva York', hace: 'banco de inversión' });
   assert.deepEqual(pistas(o).map(([a, , v]) => [a, v]), [[2, 1999], [3, 'Nueva York'], [4, 'banco de inversión'], [5, 'G']]);
   assert.deepEqual(pistas({ ...o, hace: undefined, sede: undefined }).map(([a]) => a), [2, 5], 'una empresa sin sede ni a qué se dedica');
-  assert.deepEqual(pistas({ ...o, hace: 47400, sede: 123 }).map(([a]) => a), [2, 5], 'un dato con otra forma no rompe la página');
+  assert.deepEqual(pistas({ ...o, sede: 123 }).map(([a]) => a), [2, 4, 5], 'un dato con otra forma no rompe la página');
   assert.deepEqual(pistas(e('SAN', { nombre: 'Banco Santander', salida: 1990, sede: 'Santander', hace: 'banco' })).map(([a]) => a), [2, 4, 5], '«Sede en: Santander» daría la respuesta');
 });
 

@@ -212,7 +212,7 @@ export const normaliza = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ
  */
 export function pistas(o) {
   const sede = typeof o.sede === 'string' && o.sede && !normaliza(o.nombre).includes(normaliza(o.sede)) ? o.sede : null;
-  return [[2, 'Salió a bolsa en', o.salida], [3, 'Sede en', sede], [4, 'Qué hace', typeof o.hace === 'string' ? o.hace : null], [5, 'Empieza por', o.nombre[0]]].filter(([, , v]) => v);
+  return [[2, 'Salió a bolsa en', o.salida], [3, 'Sede en', sede], [4, 'Qué hace', o.hace], [5, 'Empieza por', o.nombre[0]]].filter(([, , v]) => v);
 }
 
 /** Nombre, sus palabras largas, ticker y apodos normalizados de una empresa, calculados una vez por objeto y no en cada tecla. */

@@ -32,14 +32,14 @@ test('cada empresa trae lo que pintan las casillas y el resultado', () => {
   }
 });
 
+/* También en el universo: si no, una frase mala pasaría el PR y haría fallar la actualización del sábado. */
 test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', () => {
-  for (const e of empresas) {
+  for (const e of [...universo, ...empresas]) {
     assert.ok(typeof e.hace === 'string' && e.hace.length > 5 && e.hace.length <= 60, `${e.ticker}: «${e.hace}»`);
-    const k = claves(e), junto = normaliza(e.hace), palabras = e.hace.split(/[\s,]+/).map(normaliza);
-    /* Un nombre corto («Eni») solo cuenta como palabra suelta, y «banco» lo dice cualquiera. */
-    for (const n of [k.nombre, ...k.alias, ...k.palabras.filter((p) => p !== 'banco')]) {
-      assert.ok(!(n.length > 3 ? junto.includes(n) : palabras.includes(n)), `${e.ticker}: «${e.hace}» dice «${n}»`);
-    }
+    const k = claves(e), hace = normaliza(e.hace);
+    /* «banco» lo dice cualquiera. */
+    const dicho = [k.nombre, ...k.alias, ...k.palabras].filter((n) => n !== 'banco' && hace.includes(n));
+    assert.deepEqual(dicho, [], `${e.ticker}: «${e.hace}»`);
   }
 });
 
