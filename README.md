@@ -4,6 +4,8 @@
 
 Un juego diario en la línea de Wordle: cada día hay una empresa cotizada oculta y solo ves su gráfico de cinco años, sin nombre ni precios. Tienes seis intentos para adivinarla.
 
+Se juega en [quique-such.github.io/stockdle](https://quique-such.github.io/stockdle/).
+
 ![Stockdle a media partida](docs/preview.jpg)
 
 ## Cómo se juega
@@ -43,6 +45,8 @@ npm run datos        # vuelve a traer los datos de Yahoo Finance
 npm run datos ITX    # solo los de una empresa
 npm run calendario   # rehace los días aún no jugados del calendario
 ```
+
+Cada PR pasa los tests y compila, y cada push a `main` además publica el sitio en GitHub Pages (`.github/workflows/publicar.yml`). Si un test falla, no se publica.
 
 ## Contenido
 
