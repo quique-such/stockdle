@@ -329,6 +329,10 @@ function confeti() {
 
 // ---------- Intentos ----------
 const sugerencias = () => (juego ? coincidencias($('guess-input').value, empresas, juego.intentos) : []);
+/** Cuándo se propuso algo por última vez. Un doble clic o un doble Enter no da tiempo a leerlo, así que no lo confirma. */
+let propuestaEn = -Infinity;
+const PAUSA_MS = 500;
+
 const yaProbada = (e) => `Ya has probado ${e.nombre}.`;
 
 /** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. */
@@ -413,7 +417,7 @@ function laEscrita() {
   if (porNombre) return juego.intentos.includes(porNombre) ? { aviso: yaProbada(porNombre) } : { empresa: porNombre };
   const m = sugerencias();
   if (m.length === 1) return { empresa: m[0] };
-  const propone = (lista, aviso) => { pintaSugerencias(0, lista); return { aviso }; };
+  const propone = (lista, aviso) => { pintaSugerencias(0, lista); propuestaEn = performance.now(); return { aviso }; };
   if (m.length > 1) return propone(m, 'Hay varias: elige una de la lista.');
   const dicha = coincidencias(q, juego.intentos, [], 1)[0];
   if (dicha) return { aviso: yaProbada(dicha) };
@@ -429,7 +433,10 @@ function laEscrita() {
 
 function prueba(empresa) {
   const caja = $('sugg'), marcada = !caja.classList.contains('cz-raton') && caja.querySelector('.cz-active');
-  if (!empresa && marcada) empresa = porTicker(marcada.dataset.t);
+  if (!empresa && marcada) {
+    if (performance.now() - propuestaEn < PAUSA_MS) return;
+    empresa = porTicker(marcada.dataset.t);
+  }
   if (!empresa) { const r = laEscrita(); if (!r.empresa) return sacude(r.aviso); empresa = r.empresa; }
   if (juego.done || juego.intentos.includes(empresa)) return;
   juego.intentos.push(empresa);
