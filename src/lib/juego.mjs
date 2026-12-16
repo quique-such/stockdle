@@ -299,7 +299,7 @@ export const juntaEmpresas = (universo, cifras, traduccion) => universo.empresas
   ({ simbolo, acciones, dividendo, ...escrito }) => ({
     ...escrito,
     ...cifras.empresas[simbolo],
-    ...(traduccion && { sede: traduccion.sedes[escrito.sede] ?? escrito.sede, hace: traduccion.hace[escrito.ticker], historia: '' }),
+    ...(traduccion && { sede: traduccion.sedes[escrito.sede], historia: '', ...traduccion.empresas[simbolo] }),
   }),
 );
 

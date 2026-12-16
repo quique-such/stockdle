@@ -3,6 +3,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import {
   EMOJI, MAX_INTENTOS, NOMBRE, PAISES, SECTORES, apodo, codigoReto, coincidencias, compara, cuadricula, empresaDelDia, etiquetaCasilla, filaDe, lectura, leeCodigoReto, pistas,
   enlaceReto, fechaDe, numeroDe, numeroDelDia, parecidas, resultadosDe, segundosHastaMedianoche, textoCompartir,
@@ -180,12 +181,13 @@ test('los textos nombran los países y todo lo que puede salir en las casillas',
 });
 
 test('el inglés tiene los mismos textos que el español, y ninguno se queda sin traducir', () => {
-  /* Cada clave con lo que hay en ella, en orden: la leyenda de la ayuda se pinta en el de sus claves. */
-  const forma = (x) => (x && typeof x === 'object' ? Object.entries(x).map(([k, v]) => [k, forma(v)]) : typeof x);
-  assert.deepEqual(forma(en), forma(es));
-  const iguales = (a, b, ruta = '') => Object.keys(a).flatMap((k) => (typeof a[k] === 'object' ? iguales(a[k], b[k], `${ruta}${k}.`) : typeof a[k] === 'string' && a[k] === b[k] ? [ruta + k] : []));
-  assert.deepEqual(iguales(es, en).filter((k) => !/^(paises\.PT|casillas\.0\.(nombre|corto)|ayuda\.leyenda\.0\.titulo|calendario\.semana\.\d)$/.test(k)), []);
+  const hojas = (x, ruta = '') => Object.entries(x).flatMap(([k, v]) => (typeof v === 'object' ? hojas(v, `${ruta}${k}.`) : [[ruta + k, v]]));
+  const a = hojas(es), b = hojas(en), tipos = (h) => h.map(([ruta, v]) => [ruta, typeof v]);
+  assert.deepEqual(tipos(b), tipos(a), 'también en el mismo orden, que es en el que se pinta la leyenda de la ayuda');
+  assert.deepEqual(a.filter(([, v], i) => typeof v === 'string' && v === b[i][1]).map(([ruta]) => ruta),
+    ['paises.PT', 'casillas.0.nombre', 'casillas.0.corto', 'ayuda.leyenda.0.titulo', 'calendario.semana.5'], 'los que se escriben igual en los dos');
   for (const s of SECTORES) assert.equal(typeof en.sector(s), 'string', s);
+  for (const t of [es, en]) assert.ok(existsSync(new URL(`../src/pages/${t.ruta}index.astro`, import.meta.url)), `los retos llevan a una página que existe: /${t.ruta}`);
 });
 
 test('las cifras y las fechas, escritas en inglés', () => {

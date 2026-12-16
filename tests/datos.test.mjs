@@ -43,12 +43,10 @@ test('la pista de a qué se dedica cabe en un móvil y no desvela el nombre', ()
   }
 });
 
-test('la traducción al inglés es de las empresas y las sedes que hay', () => {
-  assert.deepEqual(Object.keys(INGLES.hace), empresas.map((e) => e.ticker));
-  const sedes = new Set(empresas.map((e) => e.sede));
-  assert.deepEqual(Object.keys(INGLES.sedes).filter((s) => !sedes.has(s)), [], 'sedes que ya no salen');
+test('la traducción al inglés tiene todas las empresas y todas las sedes, y ninguna de más', () => {
+  assert.deepEqual(Object.keys(INGLES.empresas).sort(), UNIVERSO.empresas.map((u) => u.simbolo).sort());
+  assert.deepEqual(Object.keys(INGLES.sedes).sort(), [...new Set(empresas.map((e) => e.sede))].sort());
   assert.equal(enIngles.find((e) => e.ticker === 'ULVR').sede, 'London');
-  assert.equal(enIngles.find((e) => e.ticker === 'ITX').sede, 'Arteixo', 'la que se escribe igual no hace falta apuntarla');
 });
 
 test('cada gráfico tiene sus puntos, en base 1 y con cinco años de historia', () => {
@@ -190,7 +188,10 @@ test('una empresa junta lo escrito a mano con las cifras de su símbolo', () => 
   const cifras = { empresas: { 'SAN.MC': { cap: 100, div: 2 } } };
   const u = { nombre: 'Banco Santander', ticker: 'SAN', simbolo: 'SAN.MC', hace: 'banco', acciones: 5, dividendo: 1 };
   assert.deepEqual(juntaEmpresas({ empresas: [u] }, cifras), [{ nombre: 'Banco Santander', ticker: 'SAN', hace: 'banco', cap: 100, div: 2 }], 'sin lo que solo sirve para traer los datos');
-  assert.equal(juntaEmpresas({ empresas: [{ ...u, nombre: 'Sanofi', simbolo: 'SAN.PA' }] }, cifras)[0].cap, undefined, 'otra empresa con el mismo ticker no hereda las de la anterior');
+  const ingles = { sedes: {}, empresas: { 'SAN.MC': { hace: 'bank' } } };
+  assert.equal(juntaEmpresas({ empresas: [u] }, cifras, ingles)[0].hace, 'bank');
+  const [sanofi] = juntaEmpresas({ empresas: [{ ...u, nombre: 'Sanofi', simbolo: 'SAN.PA', hace: 'vacunas' }] }, cifras, ingles);
+  assert.deepEqual([sanofi.cap, sanofi.hace], [undefined, 'vacunas'], 'otra empresa con el mismo ticker no hereda las de la anterior, ni su traducción');
 });
 
 test('empresaValida: lo que se pinta en la página tiene forma conocida', () => {

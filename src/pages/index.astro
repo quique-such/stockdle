@@ -1,19 +1,13 @@
 ---
 /** El juego en español, en la portada del sitio. */
 import Juego from '../components/Juego.astro';
-import CIFRAS from '../data/cifras.json';
-import UNIVERSO from '../../datos/universo.json';
-import { juntaEmpresas } from '../lib/juego.mjs';
-import t from '../textos/es.mjs';
+import { t, empresas } from '../idiomas/es.mjs';
 ---
 
-<Juego t={t} empresas={juntaEmpresas(UNIVERSO, CIFRAS)}>
+<Juego t={t} empresas={empresas}>
   <script>
-    import CIFRAS from '../data/cifras.json';
-    import UNIVERSO from '../../datos/universo.json';
-    import { juntaEmpresas } from '../lib/juego.mjs';
+    import { t, empresas } from '../idiomas/es.mjs';
     import { arranca } from '../scripts/stockdle.mjs';
-    import t from '../textos/es.mjs';
-    arranca(t, juntaEmpresas(UNIVERSO, CIFRAS));
+    arranca(t, empresas);
   </script>
 </Juego>

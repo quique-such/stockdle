@@ -15,7 +15,7 @@ import {
 } from '../lib/juego.mjs';
 import CALENDARIO from '../../datos/calendario.json';
 
-/** Los textos y las empresas, en el idioma de la página: los pone `arranca`. Las empresas van dentro de su código. */
+/** Los textos y las empresas, en el idioma de la página: los pone `arranca`. */
 let t, empresas;
 
 /** Dónde se juega en este idioma: la dirección que llevan los retos. Vale para cualquier dominio en el que se publique. */
@@ -494,7 +494,7 @@ function pintaCalendario() {
 }
 
 // ---------- Arranque ----------
-/** `textos` es uno de src/textos/ y `lista`, lo que da `juntaEmpresas` en ese idioma. */
+/** Los textos y las empresas de un idioma son los de src/idiomas/. */
 export function arranca(textos, lista) {
   t = textos;
   empresas = lista;

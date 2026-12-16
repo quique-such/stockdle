@@ -59,7 +59,7 @@ Los datos se actualizan solos cada sábado (`.github/workflows/datos.yml`), así
 | `src/scripts/stockdle.mjs` | La página: partida, gráfico, resultado, estadísticas y calendario |
 | `src/textos/es.mjs`, `src/textos/en.mjs` | Todo lo que el juego dice en pantalla en cada idioma, y cómo escribe cifras y fechas |
 | `src/components/Juego.astro`, `src/styles/stockdle.css` | El HTML y los estilos |
-| `src/pages/` | Una página por idioma: la portada, en español, y `/en/` |
+| `src/pages/`, `src/idiomas/` | Una página por idioma (la portada, en español, y `/en/`), y los textos y empresas de cada una |
 | `datos/universo.json` | Las 128 empresas y sus datos escritos a mano |
 | `datos/ingles.json` | Las sedes y a qué se dedica cada empresa, en inglés |
 | `datos/calendario.json` | Qué empresa toca cada día |
