@@ -553,14 +553,20 @@ export function arranca(textos, lista) {
     cargaPartida(juego.no);
     sacude(t.avisos.otraPestana);
   });
-  /* Al volver con «atrás», el navegador puede devolver la página tal como se dejó, con la partida vieja en memoria: se carga
-     la guardada, que en el otro idioma ha podido seguir, para no escribirle encima. */
-  addEventListener('pageshow', (e) => { if (e.persisted && juego) { cargaPartida(juego.no); vigilaElDia(); } });
+  /* Al volver con «atrás», el navegador puede devolver la página tal como se dejó. Si la partida ha seguido en el otro idioma,
+     se carga la guardada, para no escribirle encima; si no, se deja la que hay, que sin almacenamiento es la única. */
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted || !juego) return;
+    vigilaElDia();
+    if (resultados()[juego.no]?.g.length > juego.intentos.length) cargaPartida(juego.no);
+  });
   setInterval(vigilaElDia, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) vigilaElDia(); });
 
   const llega = leeReto();
   if (llega?.info && !llega.propio) reto = llega;
+  /* El día que trae el botón de idioma vale para esta vez: al recargar sale la partida de hoy, como si se hubiera abierto del calendario. */
+  if (llega && !llega.info) history.replaceState(null, '', location.pathname);
   cargaPartida(llega?.no ?? numeroDelDia());
   if (!reto && !store.get('seen', false)) {
     $('help').hidden = false;
