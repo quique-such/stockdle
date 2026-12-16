@@ -30,8 +30,8 @@ export const PAISES = {
 
 /** Los sectores del juego: una empresa del universo con otro no entra. */
 export const SECTORES = [
-  'Tecnología', 'Finanzas', 'Consumo cíclico', 'Consumo básico', 'Salud', 'Energía',
-  'Servicios públicos', 'Industria', 'Comunicación', 'Materiales', 'Inmobiliario',
+  'Tecnología', 'Finanzas', 'Moda, motor y ocio', 'Alimentación e higiene', 'Salud', 'Petróleo',
+  'Luz y gas', 'Industria y transporte', 'Comunicación', 'Materiales', 'Inmobiliario',
 ];
 
 /*
