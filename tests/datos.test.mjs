@@ -175,7 +175,7 @@ test('se rechaza lo que daría una pista falsa: serie parada o corta, dividendo 
   assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { dividendos: [['2026-06-01', 30]] }), s, cambios, ahora), /dividendo/);
   assert.throws(() => empresaDesde(u, g, series(), cambios, ahora), /acciones/);
   assert.throws(() => empresaDesde({ ...u, sector: 'Cripto' }, g, s, cambios, ahora), /sector desconocido/);
-  assert.throws(() => empresaDesde({ ...u, pais: 'JP' }, g, s, cambios, ahora), /país sin nombre/);
+  assert.throws(() => empresaDesde({ ...u, pais: 'JP' }, g, s, cambios, ahora), /país desconocido/);
   assert.throws(() => empresaDesde(u, grafico(261, '2026-12-14', { divisa: 'JPY' }), s, cambios, ahora), /divisa/);
   assert.throws(() => empresaDesde(u, g, s, {}, ahora), /sin el cambio/);
 });

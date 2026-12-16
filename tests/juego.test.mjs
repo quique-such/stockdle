@@ -128,6 +128,7 @@ test('el reto viaja en el enlace: el código cuenta la cuadrícula y si se acert
 test('pistas: año, sede, a qué se dedica e inicial; sin la que falta ni una sede que está en el nombre', () => {
   const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, sede: 'Nueva York', hace: 'banco de inversión' });
   assert.deepEqual(pistas(o), [[2, 'salida', 1999], [3, 'sede', 'Nueva York'], [4, 'hace', 'banco de inversión'], [5, 'inicial', 'G']]);
+  for (const [, cual] of pistas(o)) assert.equal(typeof es.pistas[cual], 'string', cual);
   assert.deepEqual(pistas({ ...o, hace: undefined, sede: undefined }).map(([a]) => a), [2, 5], 'una empresa sin sede ni a qué se dedica');
   assert.deepEqual(pistas({ ...o, sede: 123 }).map(([a]) => a), [2, 4, 5], 'un dato con otra forma no rompe la página');
   assert.deepEqual(pistas(e('SAN', { nombre: 'Banco Santander', salida: 1990, sede: 'Santander', hace: 'banco' })).map(([a]) => a), [2, 4, 5], '«Sede en: Santander» daría la respuesta');
@@ -167,15 +168,13 @@ test('una errata lleva a la empresa más parecida, y lo que no está en el juego
   for (const q of ['Mercadona', 'Samsung', 'hola', 'xyz', 'ene', '']) assert.deepEqual(sale(q), [], q);
 });
 
-test('los textos nombran todo lo que sale de las reglas: países, casillas y pistas', () => {
+test('los textos nombran los países y todo lo que puede salir en las casillas', () => {
   assert.deepEqual(Object.keys(es.paises).sort(), Object.keys(PAISES).sort());
   const cifra = ['down', 'downNear', 'hit', 'up', 'upNear'];
   const resultados = [['hit', 'miss'], ['hit', 'miss', 'near'], cifra, cifra];
   assert.deepEqual(es.casillas.map((c) => Object.keys(c.dice).sort()), resultados);
   assert.deepEqual(es.ayuda.leyenda.map((c) => Object.keys(c.filas).sort()), resultados, 'y la leyenda de la ayuda los explica todos');
   assert.equal(etiquetaCasilla(2, 'upNear', es), 'Capitalización: la oculta es algo más grande');
-  const o = e('GS', { nombre: 'Goldman Sachs', salida: 1999, sede: 'Nueva York', hace: 'banco de inversión' });
-  for (const [, cual] of pistas(o)) assert.equal(typeof es.pistas[cual], 'string', cual);
   assert.equal(es.final.aciertos.length, MAX_INTENTOS);
 });
 

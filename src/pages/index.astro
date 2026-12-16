@@ -68,7 +68,7 @@ const icono = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</
       <div class="cz-legend"><div>{t.partida.intento}</div>{t.casillas.map((c) => <div>{c.corto}</div>)}</div>
       <div class="cz-rows" id="cz-rows"></div>
       <div class="cz-reading" id="cz-reading"></div>
-      <p class="cz-key" set:html={t.partida.clave} />
+      <p class="cz-key"><i class="cz-hit"></i>{t.partida.clave.igual} <i class="cz-near"></i>{t.partida.clave.cerca} <i class="cz-far"></i>{t.partida.clave.lejos}. {t.partida.clave.flecha}</p>
     </section>
 
     <noscript><p>{t.pagina.sinJavascript}</p></noscript>

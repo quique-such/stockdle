@@ -118,7 +118,7 @@ export function cambioDe(grafico) {
 export function empresaDesde(u, grafico, series, cambios, ahora = new Date(), avisa = () => {}) {
   const fallo = (m) => { throw new Error(`${u.simbolo}: ${m}`); };
   if (!SECTORES.includes(u.sector)) fallo(`sector desconocido «${u.sector}» (añádelo a SECTORES en src/lib/juego.mjs)`);
-  if (!PAISES[u.pais]) fallo(`país sin nombre «${u.pais}» (añádelo a PAISES en src/lib/juego.mjs y su nombre a src/textos/)`);
+  if (!PAISES[u.pais]) fallo(`país desconocido «${u.pais}» (añádelo a PAISES en src/lib/juego.mjs y su nombre a src/textos/)`);
   const serie = serieDe(grafico);
   if (serie.length < MINIMO_SEMANAS) fallo(`solo ${serie.length} semanas de cotización`);
   const ultimo = serie.at(-1), anos = anosEntre(fecha(serie[0].t), fecha(ultimo.t));

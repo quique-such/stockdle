@@ -175,7 +175,7 @@ function pinta(nuevo = false) {
   else { $('attempt').textContent = n + 1; $('msg').textContent = ''; }
   $('dots').innerHTML = Array.from({ length: MAX_INTENTOS }, (_, i) => `<i class="${i < n ? (juego.won && i === n - 1 ? 'cz-on' : 'cz-bad') : ''}"></i>`).join('');
   const siguiente = lista.find(([a]) => n < a)?.[0];
-  $('next-hint').textContent = siguiente && !juego.done ? t.pistas.siguiente(siguiente) : '';
+  $('next-hint').textContent = siguiente && !juego.done ? t.partida.siguientePista(siguiente) : '';
 }
 
 function pintaTablero(nuevo) {
@@ -327,8 +327,6 @@ const sugerencias = () => (juego ? coincidencias($('guess-input').value, empresa
 let propuestaEn = -Infinity;
 const PAUSA_MS = 500;
 
-const yaProbada = (e) => t.avisos.yaProbada(e.nombre);
-
 /** La empresa marcada vive solo en el DOM (la clase `cz-active`); `marca` es la posición que se marca al pintar, o ninguna. */
 function pintaSugerencias(marca = -1, m = sugerencias()) {
   const caja = $('sugg'), q = $('guess-input').value;
@@ -409,20 +407,20 @@ function laEscrita() {
   if (!q) return { aviso: t.avisos.vacio };
   /* El nombre entero manda. Un ticker corto («ba», «mc») no: también es el principio de otros nombres. */
   const porNombre = empresas.find((e) => claves(e).nombre === q);
-  if (porNombre) return juego.intentos.includes(porNombre) ? { aviso: yaProbada(porNombre) } : { empresa: porNombre };
+  if (porNombre) return juego.intentos.includes(porNombre) ? { aviso: t.avisos.yaProbada(porNombre.nombre) } : { empresa: porNombre };
   const m = sugerencias();
   if (m.length === 1) return { empresa: m[0] };
   const propone = (lista, aviso) => { pintaSugerencias(0, lista); propuestaEn = performance.now(); return { aviso }; };
   if (m.length > 1) return propone(m, t.avisos.varias);
   const dicha = coincidencias(q, juego.intentos, [], 1)[0];
-  if (dicha) return { aviso: yaProbada(dicha) };
+  if (dicha) return { aviso: t.avisos.yaProbada(dicha.nombre) };
   /* Una errata: se propone en la lista y se marca, pero no se manda sin que se confirme. */
   const cerca = parecidas(q, empresas), nuevas = cerca.filter((c) => !juego.intentos.includes(c.empresa));
   if (nuevas.length) {
     const [{ empresa: e, apodo: alias }] = nuevas, nombre = alias ? `${alias} (${e.nombre})` : e.nombre;
     return propone(nuevas.map((c) => c.empresa), nuevas.length > 1 ? t.avisos.quizasVarias : t.avisos.quizas(nombre));
   }
-  if (cerca.length) return { aviso: yaProbada(cerca[0].empresa) };
+  if (cerca.length) return { aviso: t.avisos.yaProbada(cerca[0].empresa.nombre) };
   return { aviso: t.avisos.noEsta };
 }
 

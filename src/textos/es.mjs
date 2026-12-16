@@ -1,14 +1,16 @@
 /**
  * Todo lo que el juego dice en español: la página (src/pages/index.astro), la
  * partida (src/scripts/stockdle.mjs) y el texto que se comparte
- * (src/lib/juego.mjs). Cada frase va entera, con sus huecos como parámetros,
- * para que otro idioma pueda ordenarla a su manera.
+ * (src/lib/juego.mjs). Las frases van enteras, con sus huecos como parámetros,
+ * para que otro idioma pueda ordenarlas a su manera. Solo las etiquetas que van
+ * delante de un valor («Intento», «Sede en», «Siguiente empresa en») se pintan
+ * siempre en ese orden.
  *
  * No están aquí los nombres de sector ni lo escrito a mano de cada empresa
  * (sede, a qué se dedica, historia): son datos, de datos/universo.json.
  *
- * Los textos se pintan sin escapar: solo los marcados con «HTML» llevan
- * etiquetas, y los demás van sin «<», «&» ni comillas dobles.
+ * Muchos se pintan sin escapar: solo los marcados con «HTML» llevan etiquetas
+ * de HTML, y los demás van sin «<», «&» ni comillas dobles.
  */
 import { MAX_INTENTOS, NOMBRE } from '../lib/juego.mjs';
 
@@ -67,8 +69,9 @@ export default {
     probar: 'Probar',
     sugerencias: 'Empresas que casan',
     universo: (total) => `${total} empresas: el IBEX 35 y las grandes de EE. UU. y Europa.`,
-    /** HTML */
-    clave: '<i class="cz-hit"></i>igual <i class="cz-near"></i>cerca <i class="cz-far"></i>lejos. La flecha apunta hacia la oculta: hacia arriba, es más grande o reparte más.',
+    siguientePista: (intento) => `Pista tras el intento ${intento}`,
+    /** Lo que significa cada color, al pie del tablero. */
+    clave: { igual: 'igual', cerca: 'cerca', lejos: 'lejos', flecha: 'La flecha apunta hacia la oculta: hacia arriba, es más grande o reparte más.' },
   },
 
   /** Las pistas, por su nombre en `pistas` (src/lib/juego.mjs). */
@@ -77,7 +80,6 @@ export default {
     sede: 'Sede en',
     hace: 'Qué hace',
     inicial: 'Empieza por',
-    siguiente: (intento) => `Pista tras el intento ${intento}`,
   },
 
   avisos: {
